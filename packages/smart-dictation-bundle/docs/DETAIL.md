@@ -5,17 +5,16 @@ and learning all run on your machine. English developer terms stay in Latin scri
 
 ## Install
 
-From the GitHub Release:
-
-```bash
-dsh plugin --profile web add https://github.com/triagmas/smart-dictation-dsh/releases/download/v1.0.2/smart-dictation-dsh-bundle-1.0.2.tgz
-```
-
-The npm package (`@triagmas/dsh-smart-dictation`) still serves 1.0.1; after 1.0.2 is published, the
-npm command is the same:
+From npm:
 
 ```bash
 dsh plugin --profile web add @triagmas/dsh-smart-dictation
+```
+
+Or from the GitHub Release:
+
+```bash
+dsh plugin --profile web add https://github.com/triagmas/smart-dictation-dsh/releases/download/v1.0.3/smart-dictation-dsh-bundle-1.0.3.tgz
 ```
 
 Restart DSH and allow microphone access for the DSH Web origin.
@@ -45,7 +44,7 @@ speech API is used. The glossary lives in the DSH data directory; `localStorage`
 
 ## Requirements and limits
 
-- DSH `0.2.2-rc.3`–`0.2.x`, Node.js 22.19+, ~400 MB free disk.
+- DSH `0.2.3-alpha.4`–`0.2.x`, Node.js 22.19+, ~400 MB free disk.
 - Russian speech with English technical terms; full English phrases are not supported yet.
 - No auto-send, wake word, streaming subtitles, or speech synthesis.
 - Do not enable the official experimental Voice Input bundle at the same time.

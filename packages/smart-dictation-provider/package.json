@@ -1,6 +1,6 @@
 {
   "name": "@triagmas/dsh-smart-dictation-provider",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": false,
   "type": "module",
   "main": "lib/index.js",
@@ -27,8 +27,6 @@
     "build": "node scripts/build-host.mjs"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-typert-protocol": "0.2.2-rc.3",
-    "@deepseek-ai/schemastery": "~3.19.0",
     "onnxruntime-node": "1.20.1"
   },
   "files": [
@@ -40,12 +38,13 @@
     "THIRD_PARTY_NOTICES.md"
   ],
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-brand": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-experimental-speech-to-text": "0.2.2-rc.3",
     "@smart-dictation/core": "workspace:*",
     "esbuild": "^0.28.2",
-    "zod": "4.6.6"
+    "zod": "4.6.6",
+    "@deepseek-ai/dsh-typert-protocol": "0.2.3-alpha.4",
+    "@deepseek-ai/schemastery": "~3.20.0-alpha.3",
+    "@deepseek-ai/cordis": "~4.2.0-alpha.3",
+    "@deepseek-ai/dsh-experimental-speech-to-text": "0.2.3-alpha.4"
   },
   "description": "Host-local GigaAM v3 Russian speech recognition provider for DeepSeek Harness.",
   "license": "MIT",
@@ -71,7 +70,7 @@
   ],
   "engines": {
     "node": ">=22.19",
-    "dsh": ">=0.2.2-rc.3 <0.3.0"
+    "dsh": ">=0.2.3-alpha.4 <0.3.0"
   },
   "publishConfig": {
     "access": "public"

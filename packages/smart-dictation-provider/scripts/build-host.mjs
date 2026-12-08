@@ -17,6 +17,6 @@ await build({
   platform: 'node',
   target: 'node20',
   outdir: 'lib',
-  external: ['onnxruntime-node', '@deepseek-ai/*'],
+  external: ['onnxruntime-node'],
   logLevel: 'silent'
 })

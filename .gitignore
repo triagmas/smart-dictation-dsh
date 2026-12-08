@@ -1,6 +1,38 @@
+# Спайк и его артефакты — локально, не в репозитории
+.spike/
+.spike/out/
+
+# Исторические выгрузки диалогов не публикуются
+docs/history/
+
+# Аудио, ключи и прочие секреты не попадают даже в историю случайно
+*.wav
+*.key
+*.m4a
+.env
+
+# Данные приложения: аудио, тексты, настройки, журналы
+data/
+*.enc
+*.log
+
+# Сборка
+target/
+fixtures/**/target/
+.cargo-target/
+*.pdb
+
+# Node workspace artifacts
 node_modules/
 .pnpm-store/
-.release/
+.superpowers/
+
+# TS incremental build
 *.tsbuildinfo
-*.log
-.DS_Store
+
+# Spike artifacts
+packages/smart-dictation-provider/spike-out/
+
+# local release staging
+.release/
+.verify/

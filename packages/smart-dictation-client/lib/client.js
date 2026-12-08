@@ -20440,7 +20440,7 @@ var init_zod = __esm({
   }
 });
 
-// ../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.2.2-rc.3_@deepseek-ai+cordis@4.1.0/node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js
+// ../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.2.3-alpha.4_@deepseek-ai+cordis@4.2.0-alpha.3_@deeps_5d4ee3c030944b2c94628f6c418d6feb/node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js
 function createTypertRemoteInfo(spec, zod) {
   return new RemoteInfo(spec, zod);
 }
@@ -20449,7 +20449,7 @@ function optional2(parameter) {
 }
 var RemoteInfo, NamedInput, ResultValue;
 var init_remote_info = __esm({
-  "../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.2.2-rc.3_@deepseek-ai+cordis@4.1.0/node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js"() {
+  "../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.2.3-alpha.4_@deepseek-ai+cordis@4.2.0-alpha.3_@deeps_5d4ee3c030944b2c94628f6c418d6feb/node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js"() {
     RemoteInfo = class {
       constructor(spec, zod) {
         __publicField(this, "spec");
@@ -20593,7 +20593,7 @@ var init_remote_info = __esm({
   }
 });
 
-// ../../node_modules/.pnpm/@deepseek-ai+dsh-experimental-api-speech-to-text@0.2.2-rc.3_0ba0442d453cf692cfb39572a22311db/node_modules/@deepseek-ai/dsh-experimental-api-speech-to-text/lib/typert.remote-client.js
+// ../../node_modules/.pnpm/@deepseek-ai+dsh-experimental-api-speech-to-text@0.2.3-alpha.4_@deepseek-ai+cordis@4.2._13a47ae2cdbc82e91187e2db7aeec534/node_modules/@deepseek-ai/dsh-experimental-api-speech-to-text/lib/typert.remote-client.js
 var typert_remote_client_exports = {};
 __export(typert_remote_client_exports, {
   TYPERT_REMOTE: () => TYPERT_REMOTE,
@@ -20601,7 +20601,7 @@ __export(typert_remote_client_exports, {
 });
 var _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_catalog_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_catalog_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_follow_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_follow_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_1$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_1$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_parameter_0$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_parameter_0$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0_strict$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0_strict$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0_strict$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0_strict$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0_strict$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0_strict$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_1_strict$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_1_strict$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_parameter_0_strict$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_parameter_0_strict$schema, TYPERT_REMOTE, typert_remote_client_default;
 var init_typert_remote_client = __esm({
-  "../../node_modules/.pnpm/@deepseek-ai+dsh-experimental-api-speech-to-text@0.2.2-rc.3_0ba0442d453cf692cfb39572a22311db/node_modules/@deepseek-ai/dsh-experimental-api-speech-to-text/lib/typert.remote-client.js"() {
+  "../../node_modules/.pnpm/@deepseek-ai+dsh-experimental-api-speech-to-text@0.2.3-alpha.4_@deepseek-ai+cordis@4.2._13a47ae2cdbc82e91187e2db7aeec534/node_modules/@deepseek-ai/dsh-experimental-api-speech-to-text/lib/typert.remote-client.js"() {
     init_zod();
     init_remote_info();
     _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0$schema = () => _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0$schema$value ?? (_deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0$schema$value = external_exports.string());
@@ -20619,6 +20619,15 @@ var init_typert_remote_client = __esm({
             "startedAt": external_exports.number().readonly().optional()
           })).readonly().optional()
         }), external_exports.object({
+          "phase": external_exports.literal("unavailable").readonly(),
+          "reason": external_exports.literal("sign-in-required").readonly(),
+          "step": external_exports.union([external_exports.literal("check"), external_exports.literal("model"), external_exports.literal("vad"), external_exports.literal("verify"), external_exports.literal("load")]).readonly().optional(),
+          "steps": external_exports.array(external_exports.object({
+            "kind": external_exports.union([external_exports.literal("check"), external_exports.literal("model"), external_exports.literal("vad"), external_exports.literal("verify"), external_exports.literal("load")]).readonly(),
+            "status": external_exports.union([external_exports.literal("running"), external_exports.literal("failed"), external_exports.literal("pending"), external_exports.literal("complete"), external_exports.literal("cancelled")]).readonly(),
+            "startedAt": external_exports.number().readonly().optional()
+          })).readonly().optional()
+        }), external_exports.object({
           "phase": external_exports.literal("downloading").readonly(),
           "resource": external_exports.string().readonly(),
           "completedBytes": external_exports.number().readonly(),
@@ -20658,7 +20667,7 @@ var init_typert_remote_client = __esm({
         "id": external_exports.string().readonly(),
         "name": external_exports.string().readonly(),
         "location": external_exports.union([external_exports.literal("host-local"), external_exports.literal("cloud")]).readonly(),
-        "languages": external_exports.array(external_exports.string()).readonly().describe("Accepted language hints, including automatic detection when supported."),
+        "languages": external_exports.array(external_exports.string()).readonly().describe("Accepted language hints; must include `auto`, which a provider receives for any other hint it does not list."),
         "setupEstimate": external_exports.object({
           "recommendedDiskBytes": external_exports.number().readonly(),
           "expectedMemoryBytes": external_exports.number().readonly(),
@@ -20668,12 +20677,13 @@ var init_typert_remote_client = __esm({
         "downloadSources": external_exports.array(external_exports.string()).readonly().optional().describe("Origins offered for an explicit preparation download; omitted or empty when no choice applies.")
       })).readonly(),
       "selection": external_exports.object({
-        "providerId": external_exports.string().readonly(),
-        "language": external_exports.string().readonly()
+        "mode": external_exports.union([external_exports.literal("auto"), external_exports.literal("explicit")]).readonly().describe("`auto` follows the configured order; `explicit` keeps the user's exact provider."),
+        "providerId": external_exports.string().readonly().describe("Provider that a recording started now uses."),
+        "language": external_exports.string().readonly().describe("Saved language hint; a provider accepting only `auto` receives `auto` instead.")
       }).readonly()
     }));
     _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0$schema = () => _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0$schema$value ?? (_deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0$schema$value = external_exports.object({
-      "providerId": external_exports.string().readonly().optional(),
+      "providerId": external_exports.union([external_exports.literal("auto"), external_exports.string()]).readonly().optional(),
       "language": external_exports.string().readonly().optional()
     }));
     _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_result$schema = () => _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_result$schema$value ?? (_deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_result$schema$value = external_exports.void());
@@ -20690,6 +20700,15 @@ var init_typert_remote_client = __esm({
             "startedAt": external_exports.number().readonly().optional()
           })).readonly().optional()
         }), external_exports.object({
+          "phase": external_exports.literal("unavailable").readonly(),
+          "reason": external_exports.literal("sign-in-required").readonly(),
+          "step": external_exports.union([external_exports.literal("check"), external_exports.literal("model"), external_exports.literal("vad"), external_exports.literal("verify"), external_exports.literal("load")]).readonly().optional(),
+          "steps": external_exports.array(external_exports.object({
+            "kind": external_exports.union([external_exports.literal("check"), external_exports.literal("model"), external_exports.literal("vad"), external_exports.literal("verify"), external_exports.literal("load")]).readonly(),
+            "status": external_exports.union([external_exports.literal("running"), external_exports.literal("failed"), external_exports.literal("pending"), external_exports.literal("complete"), external_exports.literal("cancelled")]).readonly(),
+            "startedAt": external_exports.number().readonly().optional()
+          })).readonly().optional()
+        }), external_exports.object({
           "phase": external_exports.literal("downloading").readonly(),
           "resource": external_exports.string().readonly(),
           "completedBytes": external_exports.number().readonly(),
@@ -20729,7 +20748,7 @@ var init_typert_remote_client = __esm({
         "id": external_exports.string().readonly(),
         "name": external_exports.string().readonly(),
         "location": external_exports.union([external_exports.literal("host-local"), external_exports.literal("cloud")]).readonly(),
-        "languages": external_exports.array(external_exports.string()).readonly().describe("Accepted language hints, including automatic detection when supported."),
+        "languages": external_exports.array(external_exports.string()).readonly().describe("Accepted language hints; must include `auto`, which a provider receives for any other hint it does not list."),
         "setupEstimate": external_exports.object({
           "recommendedDiskBytes": external_exports.number().readonly(),
           "expectedMemoryBytes": external_exports.number().readonly(),
@@ -20739,8 +20758,9 @@ var init_typert_remote_client = __esm({
         "downloadSources": external_exports.array(external_exports.string()).readonly().optional().describe("Origins offered for an explicit preparation download; omitted or empty when no choice applies.")
       })).readonly(),
       "selection": external_exports.object({
-        "providerId": external_exports.string().readonly(),
-        "language": external_exports.string().readonly()
+        "mode": external_exports.union([external_exports.literal("auto"), external_exports.literal("explicit")]).readonly().describe("`auto` follows the configured order; `explicit` keeps the user's exact provider."),
+        "providerId": external_exports.string().readonly().describe("Provider that a recording started now uses."),
+        "language": external_exports.string().readonly().describe("Saved language hint; a provider accepting only `auto` receives `auto` instead.")
       }).readonly()
     }));
     _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0$schema = () => _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0$schema$value ?? (_deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0$schema$value = external_exports.string());
@@ -20760,7 +20780,7 @@ var init_typert_remote_client = __esm({
     }));
     _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0_strict$schema = () => _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0_strict$schema$value ?? (_deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0_strict$schema$value = external_exports.string());
     _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0_strict$schema = () => _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0_strict$schema$value ?? (_deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0_strict$schema$value = external_exports.strictObject({
-      "providerId": external_exports.string().readonly().optional(),
+      "providerId": external_exports.union([external_exports.literal("auto"), external_exports.string()]).readonly().optional(),
       "language": external_exports.string().readonly().optional()
     }));
     _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0_strict$schema = () => _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0_strict$schema$value ?? (_deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0_strict$schema$value = external_exports.string());
@@ -20817,7 +20837,7 @@ var init_typert_remote_client = __esm({
             typeSymbol: "@deepseek-ai/dsh-experimental-api-speech-to-text/types#SpeechCatalog",
             create: _deepseek_ai_dsh_experimental_api_speech_to_text_speech_catalog_result$schema,
             description: "available providers, resolved default, and recording limits.",
-            jsonSchema: { "type": "object", "properties": { "maxAudioBytes": { "type": "number" }, "maxDurationSeconds": { "type": "number" }, "providers": { "type": "array", "items": { "type": "object", "properties": { "preparation": { "oneOf": [{ "type": "object", "properties": { "phase": { "type": "string", "enum": ["ready", "cancelled", "unprepared", "standby"] }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "const": "downloading" }, "resource": { "type": "string" }, "completedBytes": { "type": "number" }, "totalBytes": { "type": "number" }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "resource", "completedBytes"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "enum": ["checking", "loading", "waking", "cancelling"] }, "startedAt": { "type": "number" }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "startedAt"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "const": "failed" }, "message": { "type": "string" }, "download": { "type": "object", "properties": { "resource": { "type": "string" }, "source": { "type": "string" }, "reason": { "type": "string", "enum": ["unknown", "timeout", "network", "storage", "dns", "certificate", "http", "integrity"] }, "code": { "type": "string" }, "status": { "type": "number" } }, "required": ["resource", "source", "reason"], "additionalProperties": true }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "message"], "additionalProperties": true }] }, "id": { "type": "string" }, "name": { "type": "string" }, "location": { "type": "string", "enum": ["host-local", "cloud"] }, "languages": { "type": "array", "items": { "type": "string" }, "description": "Accepted language hints, including automatic detection when supported." }, "setupEstimate": { "type": "object", "properties": { "recommendedDiskBytes": { "type": "number" }, "expectedMemoryBytes": { "type": "number" }, "minimumMinutes": { "type": "number" }, "maximumMinutes": { "type": "number" } }, "required": ["recommendedDiskBytes", "expectedMemoryBytes", "minimumMinutes", "maximumMinutes"], "additionalProperties": true }, "downloadSources": { "type": "array", "items": { "type": "string" }, "description": "Origins offered for an explicit preparation download; omitted or empty when no choice applies." } }, "required": ["preparation", "id", "name", "location", "languages"], "additionalProperties": true } }, "selection": { "type": "object", "properties": { "providerId": { "type": "string" }, "language": { "type": "string" } }, "required": ["providerId", "language"], "additionalProperties": true } }, "required": ["maxAudioBytes", "maxDurationSeconds", "providers", "selection"], "additionalProperties": true }
+            jsonSchema: { "type": "object", "properties": { "maxAudioBytes": { "type": "number" }, "maxDurationSeconds": { "type": "number" }, "providers": { "type": "array", "items": { "type": "object", "properties": { "preparation": { "oneOf": [{ "type": "object", "properties": { "phase": { "type": "string", "enum": ["ready", "cancelled", "unprepared", "standby"] }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "const": "unavailable" }, "reason": { "type": "string", "const": "sign-in-required" }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "reason"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "const": "downloading" }, "resource": { "type": "string" }, "completedBytes": { "type": "number" }, "totalBytes": { "type": "number" }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "resource", "completedBytes"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "enum": ["checking", "loading", "waking", "cancelling"] }, "startedAt": { "type": "number" }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "startedAt"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "const": "failed" }, "message": { "type": "string" }, "download": { "type": "object", "properties": { "resource": { "type": "string" }, "source": { "type": "string" }, "reason": { "type": "string", "enum": ["unknown", "timeout", "network", "storage", "dns", "certificate", "http", "integrity"] }, "code": { "type": "string" }, "status": { "type": "number" } }, "required": ["resource", "source", "reason"], "additionalProperties": true }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "message"], "additionalProperties": true }] }, "id": { "type": "string" }, "name": { "type": "string" }, "location": { "type": "string", "enum": ["host-local", "cloud"] }, "languages": { "type": "array", "items": { "type": "string" }, "description": "Accepted language hints; must include `auto`, which a provider receives for any other hint it does not list." }, "setupEstimate": { "type": "object", "properties": { "recommendedDiskBytes": { "type": "number" }, "expectedMemoryBytes": { "type": "number" }, "minimumMinutes": { "type": "number" }, "maximumMinutes": { "type": "number" } }, "required": ["recommendedDiskBytes", "expectedMemoryBytes", "minimumMinutes", "maximumMinutes"], "additionalProperties": true }, "downloadSources": { "type": "array", "items": { "type": "string" }, "description": "Origins offered for an explicit preparation download; omitted or empty when no choice applies." } }, "required": ["preparation", "id", "name", "location", "languages"], "additionalProperties": true } }, "selection": { "type": "object", "properties": { "mode": { "type": "string", "enum": ["auto", "explicit"], "description": "`auto` follows the configured order; `explicit` keeps the user's exact provider." }, "providerId": { "type": "string", "description": "Provider that a recording started now uses." }, "language": { "type": "string", "description": "Saved language hint; a provider accepting only `auto` receives `auto` instead." } }, "required": ["mode", "providerId", "language"], "additionalProperties": true } }, "required": ["maxAudioBytes", "maxDurationSeconds", "providers", "selection"], "additionalProperties": true }
           },
           sourceLocation: { "file": "packages/experimental/api-speech-to-text/src/index.ts", "line": 44, "column": 3 }
         },
@@ -20865,7 +20885,7 @@ var init_typert_remote_client = __esm({
             typeSymbol: "@deepseek-ai/dsh-experimental-api-speech-to-text/types#SpeechCatalog",
             create: _deepseek_ai_dsh_experimental_api_speech_to_text_speech_follow_result$schema,
             description: "initial and subsequent complete readiness snapshots.",
-            jsonSchema: { "type": "object", "properties": { "maxAudioBytes": { "type": "number" }, "maxDurationSeconds": { "type": "number" }, "providers": { "type": "array", "items": { "type": "object", "properties": { "preparation": { "oneOf": [{ "type": "object", "properties": { "phase": { "type": "string", "enum": ["ready", "cancelled", "unprepared", "standby"] }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "const": "downloading" }, "resource": { "type": "string" }, "completedBytes": { "type": "number" }, "totalBytes": { "type": "number" }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "resource", "completedBytes"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "enum": ["checking", "loading", "waking", "cancelling"] }, "startedAt": { "type": "number" }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "startedAt"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "const": "failed" }, "message": { "type": "string" }, "download": { "type": "object", "properties": { "resource": { "type": "string" }, "source": { "type": "string" }, "reason": { "type": "string", "enum": ["unknown", "timeout", "network", "storage", "dns", "certificate", "http", "integrity"] }, "code": { "type": "string" }, "status": { "type": "number" } }, "required": ["resource", "source", "reason"], "additionalProperties": true }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "message"], "additionalProperties": true }] }, "id": { "type": "string" }, "name": { "type": "string" }, "location": { "type": "string", "enum": ["host-local", "cloud"] }, "languages": { "type": "array", "items": { "type": "string" }, "description": "Accepted language hints, including automatic detection when supported." }, "setupEstimate": { "type": "object", "properties": { "recommendedDiskBytes": { "type": "number" }, "expectedMemoryBytes": { "type": "number" }, "minimumMinutes": { "type": "number" }, "maximumMinutes": { "type": "number" } }, "required": ["recommendedDiskBytes", "expectedMemoryBytes", "minimumMinutes", "maximumMinutes"], "additionalProperties": true }, "downloadSources": { "type": "array", "items": { "type": "string" }, "description": "Origins offered for an explicit preparation download; omitted or empty when no choice applies." } }, "required": ["preparation", "id", "name", "location", "languages"], "additionalProperties": true } }, "selection": { "type": "object", "properties": { "providerId": { "type": "string" }, "language": { "type": "string" } }, "required": ["providerId", "language"], "additionalProperties": true } }, "required": ["maxAudioBytes", "maxDurationSeconds", "providers", "selection"], "additionalProperties": true }
+            jsonSchema: { "type": "object", "properties": { "maxAudioBytes": { "type": "number" }, "maxDurationSeconds": { "type": "number" }, "providers": { "type": "array", "items": { "type": "object", "properties": { "preparation": { "oneOf": [{ "type": "object", "properties": { "phase": { "type": "string", "enum": ["ready", "cancelled", "unprepared", "standby"] }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "const": "unavailable" }, "reason": { "type": "string", "const": "sign-in-required" }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "reason"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "const": "downloading" }, "resource": { "type": "string" }, "completedBytes": { "type": "number" }, "totalBytes": { "type": "number" }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "resource", "completedBytes"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "enum": ["checking", "loading", "waking", "cancelling"] }, "startedAt": { "type": "number" }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "startedAt"], "additionalProperties": true }, { "type": "object", "properties": { "phase": { "type": "string", "const": "failed" }, "message": { "type": "string" }, "download": { "type": "object", "properties": { "resource": { "type": "string" }, "source": { "type": "string" }, "reason": { "type": "string", "enum": ["unknown", "timeout", "network", "storage", "dns", "certificate", "http", "integrity"] }, "code": { "type": "string" }, "status": { "type": "number" } }, "required": ["resource", "source", "reason"], "additionalProperties": true }, "step": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "steps": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["check", "model", "vad", "verify", "load"] }, "status": { "type": "string", "enum": ["running", "failed", "pending", "complete", "cancelled"] }, "startedAt": { "type": "number" } }, "required": ["kind", "status"], "additionalProperties": true } } }, "required": ["phase", "message"], "additionalProperties": true }] }, "id": { "type": "string" }, "name": { "type": "string" }, "location": { "type": "string", "enum": ["host-local", "cloud"] }, "languages": { "type": "array", "items": { "type": "string" }, "description": "Accepted language hints; must include `auto`, which a provider receives for any other hint it does not list." }, "setupEstimate": { "type": "object", "properties": { "recommendedDiskBytes": { "type": "number" }, "expectedMemoryBytes": { "type": "number" }, "minimumMinutes": { "type": "number" }, "maximumMinutes": { "type": "number" } }, "required": ["recommendedDiskBytes", "expectedMemoryBytes", "minimumMinutes", "maximumMinutes"], "additionalProperties": true }, "downloadSources": { "type": "array", "items": { "type": "string" }, "description": "Origins offered for an explicit preparation download; omitted or empty when no choice applies." } }, "required": ["preparation", "id", "name", "location", "languages"], "additionalProperties": true } }, "selection": { "type": "object", "properties": { "mode": { "type": "string", "enum": ["auto", "explicit"], "description": "`auto` follows the configured order; `explicit` keeps the user's exact provider." }, "providerId": { "type": "string", "description": "Provider that a recording started now uses." }, "language": { "type": "string", "description": "Saved language hint; a provider accepting only `auto` receives `auto` instead." } }, "required": ["mode", "providerId", "language"], "additionalProperties": true } }, "required": ["maxAudioBytes", "maxDurationSeconds", "providers", "selection"], "additionalProperties": true }
           },
           sourceLocation: { "file": "packages/experimental/api-speech-to-text/src/index.ts", "line": 54, "column": 10 }
         },
@@ -27786,11 +27806,16 @@ function bigint32(params) {
 function date42(params) {
   return /* @__PURE__ */ _coercedDate2(ZodDate2, params);
 }
-var __defProp2, __export2, external_exports2, core_exports22, util_exports2, Cached2, EVALUATING2, captureStackTrace2, allowsEval2, getParsedType2, propertyKeyTypes2, primitiveTypes2, NUMBER_FORMAT_RANGES2, BIGINT_FORMAT_RANGES2, highSurrogate2, Class2, installing2, broke2, breaker2, CONSTANT_CATCH2, _a3, NEVER2, _zodDesc2, _E2, $brand2, $ZodAsyncError2, $ZodEncodeError2, globalConfig2, _messageDesc2, _issuesDesc2, _installedToString2, initializer3, $ZodError2, $ZodRealError2, _parse3, parse3, _parseAsync3, parseAsync3, _safeParse2, safeParse3, _safeParseAsync2, safeParseAsync3, COMPILE_INVALID2, COMPILE_FALLBACK2, validate2, validateAsync3, _encode3, encode3, _decode3, decode3, _encodeAsync3, encodeAsync3, _decodeAsync3, decodeAsync3, _safeEncode2, safeEncode3, _safeDecode2, safeDecode3, _safeEncodeAsync2, safeEncodeAsync3, _safeDecodeAsync2, safeDecodeAsync3, regexes_exports2, cuid4, cuid23, ulid3, xid3, ksuid3, nanoid3, duration3, extendedDuration2, guid3, uuid3, uuid42, uuid62, uuid72, email3, html5Email2, rfc5322Email2, unicodeEmail2, idnEmail2, browserEmail2, _emoji3, ipv43, ipv63, mac3, cidrv43, cidrv63, base643, base64url3, hostname3, domain2, httpProtocol2, e1643, creditCard3, currencyCode3, iban3, dateSource2, date5, anyString2, string4, bigint4, integer2, number4, boolean4, _null4, _undefined4, lowercase2, uppercase2, hex3, md5_hex2, md5_base642, md5_base64url2, sha1_hex2, sha1_base642, sha1_base64url2, sha256_hex2, sha256_base642, sha256_base64url2, sha384_hex2, sha384_base642, sha384_base64url2, sha512_hex2, sha512_base642, sha512_base64url2, $ZodCheck2, _whenHasSize2, _whenHasLength2, numericOriginMap2, $ZodCheckLessThan2, $ZodCheckGreaterThan2, $ZodCheckMultipleOf2, $ZodCheckNumberFormat2, $ZodCheckBigIntFormat2, $ZodCheckMaxSize2, $ZodCheckMinSize2, $ZodCheckSizeEquals2, $ZodCheckMaxLength2, $ZodCheckMinLength2, $ZodCheckLengthEquals2, $ZodCheckStringFormat2, $ZodCheckRegex2, $ZodCheckLowerCase2, $ZodCheckUpperCase2, $ZodCheckIncludes2, $ZodCheckStartsWith2, $ZodCheckEndsWith2, $ZodCheckProperty2, $ZodCheckProperties2, $ZodCheckMimeType2, $ZodCheckOverwrite2, Doc2, version2, $ZodType2, toStandardResult2, $ZodString2, $ZodStringFormat2, $ZodGUID2, $ZodUUID2, $ZodEmail2, URL_BAD_FORMAT2, URL_UNPARSEABLE2, asciiTabOrNewline2, $ZodURL2, $ZodEmoji2, $ZodNanoID2, $ZodCUID3, $ZodCUID22, $ZodULID2, $ZodXID2, $ZodKSUID2, $ZodISODateTime2, $ZodISODate2, $ZodISOTime2, $ZodISODuration2, $ZodIPv42, ipv6Alphabet2, $ZodIPv62, $ZodMAC2, $ZodCIDRv42, $ZodCIDRv62, base64Charset2, $ZodBase642, base64urlCharset2, $ZodBase64URL2, $ZodE1642, CC_SANITIZE2, $ZodCreditCard2, $ZodIBAN2, $ZodJWT2, $ZodCustomStringFormat2, $ZodNumber2, $ZodNumberFormat2, $ZodBoolean2, $ZodBigInt2, $ZodBigIntFormat2, $ZodSymbol2, $ZodUndefined2, $ZodNull2, $ZodAny2, $ZodUnknown2, $ZodNever2, $ZodVoid2, $ZodDate2, arraySize2, mapSize2, setSize2, $ZodArray2, NO_SYMBOL_KEYS2, $ZodObject2, $ZodObjectJIT2, $ZodUnion2, $ZodXor2, $ZodDiscriminatedUnion2, $ZodIntersection2, $ZodTuple2, $ZodRecord2, $ZodMap2, $ZodSet2, $ZodEnum2, $ZodLiteral2, $ZodFile2, $ZodTransform2, $ZodOptional2, $ZodExactOptional2, $ZodNullable2, $ZodDefault2, $ZodPrefault2, $ZodNonOptional2, $ZodSuccess2, $ZodCatch2, $ZodNaN2, $ZodPipe2, $ZodCodec2, $ZodPreprocess2, $ZodReadonly2, $ZodTemplateLiteral2, $ZodFunction2, $ZodPromise2, $ZodLazy2, $ZodCustom2, $ZodCyclicError2, STATE2, NO_ISSUES2, recursive2, NONE2, ASSUMED2, PROVEN2, handoff2, open2, memo2, locales_exports2, error62, error210, error310, error410, error510, error63, error72, error82, error92, error102, error112, error122, error132, error142, error152, error162, error172, error182, error192, error202, error212, error222, error232, error242, error252, error262, error272, error282, error292, error302, error312, error322, capitalizeFirstCharacter2, error332, error342, error352, error362, error372, error382, error392, error402, error412, error422, error432, error442, error452, error462, error472, error482, error492, error502, error512, error522, error532, error542, error552, error562, error572, error582, error592, error602, error612, _a22, $output2, $input2, $ZodRegistry2, globalRegistry2, INVALID2, FALLBACK_FLAG2, ZodCompileAsyncError2, ZodCompileUnsupportedError2, WHEN_DEFAULTED_CHECKS2, PATTERN_IS_COMPLETE2, TimePrecision2, FOLDABLE_KEYS2, UNION_KEYS2, createToJSONSchemaMethod2, createStandardJSONSchemaMethod2, narrowMin2, narrowMax2, narrowBoth2, addDivisor2, addPattern2, intersectMime2, setFormat2, minContributor2, maxContributor2, formatContributor2, contributors2, formatMap2, exactPatterns2, exactPattern2, stringProcessor2, numberProcessor2, booleanProcessor2, bigintProcessor2, symbolProcessor2, nullProcessor2, undefinedProcessor2, voidProcessor2, neverProcessor2, anyProcessor2, unknownProcessor2, dateProcessor2, enumProcessor2, literalProcessor2, nanProcessor2, templateLiteralProcessor2, fileProcessor2, successProcessor2, customProcessor2, functionProcessor2, transformProcessor2, mapProcessor2, setProcessor2, arrayProcessor2, objectProcessor2, unionProcessor2, intersectionProcessor2, tupleProcessor2, pendingRecords2, recordProcessor2, nullableProcessor2, nonoptionalProcessor2, UNREPRESENTABLE_DEFAULT2, defaultProcessor2, prefaultProcessor2, catchProcessor2, pipeProcessor2, readonlyProcessor2, promiseProcessor2, optionalProcessor2, lazyProcessor2, allProcessors2, JSONSchemaGenerator2, json_schema_exports2, schemas_exports22, checks_exports22, _installedErrorProtos2, initializer22, ZodError2, ZodRealError2, parse22, parseAsync22, safeParse22, safeParseAsync22, encode22, decode22, encodeAsync22, decodeAsync22, safeEncode22, safeDecode22, safeEncodeAsync22, safeDecodeAsync22, ZodType2, _ZodString2, ZodString2, ZodStringFormat2, ZodISODateTime2, ZodISODate2, ZodISOTime2, ZodISODuration2, ZodEmail2, ZodGUID2, ZodUUID2, ZodURL2, ZodEmoji2, ZodNanoID2, ZodCUID3, ZodCUID22, ZodULID2, ZodXID2, ZodKSUID2, ZodIPv42, ZodMAC2, ZodIPv62, ZodCIDRv42, ZodCIDRv62, ZodBase642, ZodBase64URL2, ZodE1642, ZodCreditCard2, ZodIBAN2, ZodJWT2, ZodCustomStringFormat2, ZodNumber2, ZodNumberFormat2, ZodBoolean2, ZodBigInt2, ZodBigIntFormat2, ZodSymbol2, ZodUndefined2, ZodNull2, ZodAny2, ZodUnknown2, ZodNever2, ZodVoid2, ZodDate2, ZodArray2, ZodObject2, ZodUnion2, ZodXor2, ZodDiscriminatedUnion2, ZodIntersection2, ZodTuple2, ZodRecord2, ZodMap2, ZodSet2, ZodEnum2, ZodLiteral2, ZodFile2, ZodTransform2, ZodOptional2, ZodExactOptional2, ZodNullable2, ZodDefault2, ZodPrefault2, ZodNonOptional2, ZodSuccess2, ZodCatch2, ZodNaN2, ZodPipe2, ZodCodec2, ZodPreprocess2, ZodReadonly2, ZodTemplateLiteral2, ZodLazy2, ZodPromise2, ZodFunction2, ZodCustom2, describe22, meta22, ZodInstanceOf2, stringbool2, ZodIssueCode2, ZodFirstPartyTypeKind2, iso_exports2, z2, RECOGNIZED_KEYS2, SCHEMA_KEYWORDS2, SCHEMA_MAP_KEYWORDS2, fullTime2, RESOLVING2, coerce_exports2, glossaryEntrySchema, glossaryDocumentSchema, glossaryReplaceRequestSchema, documentCodec, requestCodec, GLOSSARY_REMOTE;
+function createTypertRemoteInfo2(spec, zod) {
+  return new RemoteInfo2(spec, zod);
+}
+function optional22(parameter) {
+  return parameter.source === "json" && parameter.acceptsUndefined === true;
+}
+var __defProp2, __export2, external_exports2, core_exports22, util_exports2, Cached2, EVALUATING2, captureStackTrace2, allowsEval2, getParsedType2, propertyKeyTypes2, primitiveTypes2, NUMBER_FORMAT_RANGES2, BIGINT_FORMAT_RANGES2, highSurrogate2, Class2, installing2, broke2, breaker2, CONSTANT_CATCH2, _a3, NEVER2, _zodDesc2, _E2, $brand2, $ZodAsyncError2, $ZodEncodeError2, globalConfig2, _messageDesc2, _issuesDesc2, _installedToString2, initializer3, $ZodError2, $ZodRealError2, _parse3, parse3, _parseAsync3, parseAsync3, _safeParse2, safeParse3, _safeParseAsync2, safeParseAsync3, COMPILE_INVALID2, COMPILE_FALLBACK2, validate2, validateAsync3, _encode3, encode3, _decode3, decode3, _encodeAsync3, encodeAsync3, _decodeAsync3, decodeAsync3, _safeEncode2, safeEncode3, _safeDecode2, safeDecode3, _safeEncodeAsync2, safeEncodeAsync3, _safeDecodeAsync2, safeDecodeAsync3, regexes_exports2, cuid4, cuid23, ulid3, xid3, ksuid3, nanoid3, duration3, extendedDuration2, guid3, uuid3, uuid42, uuid62, uuid72, email3, html5Email2, rfc5322Email2, unicodeEmail2, idnEmail2, browserEmail2, _emoji3, ipv43, ipv63, mac3, cidrv43, cidrv63, base643, base64url3, hostname3, domain2, httpProtocol2, e1643, creditCard3, currencyCode3, iban3, dateSource2, date5, anyString2, string4, bigint4, integer2, number4, boolean4, _null4, _undefined4, lowercase2, uppercase2, hex3, md5_hex2, md5_base642, md5_base64url2, sha1_hex2, sha1_base642, sha1_base64url2, sha256_hex2, sha256_base642, sha256_base64url2, sha384_hex2, sha384_base642, sha384_base64url2, sha512_hex2, sha512_base642, sha512_base64url2, $ZodCheck2, _whenHasSize2, _whenHasLength2, numericOriginMap2, $ZodCheckLessThan2, $ZodCheckGreaterThan2, $ZodCheckMultipleOf2, $ZodCheckNumberFormat2, $ZodCheckBigIntFormat2, $ZodCheckMaxSize2, $ZodCheckMinSize2, $ZodCheckSizeEquals2, $ZodCheckMaxLength2, $ZodCheckMinLength2, $ZodCheckLengthEquals2, $ZodCheckStringFormat2, $ZodCheckRegex2, $ZodCheckLowerCase2, $ZodCheckUpperCase2, $ZodCheckIncludes2, $ZodCheckStartsWith2, $ZodCheckEndsWith2, $ZodCheckProperty2, $ZodCheckProperties2, $ZodCheckMimeType2, $ZodCheckOverwrite2, Doc2, version2, $ZodType2, toStandardResult2, $ZodString2, $ZodStringFormat2, $ZodGUID2, $ZodUUID2, $ZodEmail2, URL_BAD_FORMAT2, URL_UNPARSEABLE2, asciiTabOrNewline2, $ZodURL2, $ZodEmoji2, $ZodNanoID2, $ZodCUID3, $ZodCUID22, $ZodULID2, $ZodXID2, $ZodKSUID2, $ZodISODateTime2, $ZodISODate2, $ZodISOTime2, $ZodISODuration2, $ZodIPv42, ipv6Alphabet2, $ZodIPv62, $ZodMAC2, $ZodCIDRv42, $ZodCIDRv62, base64Charset2, $ZodBase642, base64urlCharset2, $ZodBase64URL2, $ZodE1642, CC_SANITIZE2, $ZodCreditCard2, $ZodIBAN2, $ZodJWT2, $ZodCustomStringFormat2, $ZodNumber2, $ZodNumberFormat2, $ZodBoolean2, $ZodBigInt2, $ZodBigIntFormat2, $ZodSymbol2, $ZodUndefined2, $ZodNull2, $ZodAny2, $ZodUnknown2, $ZodNever2, $ZodVoid2, $ZodDate2, arraySize2, mapSize2, setSize2, $ZodArray2, NO_SYMBOL_KEYS2, $ZodObject2, $ZodObjectJIT2, $ZodUnion2, $ZodXor2, $ZodDiscriminatedUnion2, $ZodIntersection2, $ZodTuple2, $ZodRecord2, $ZodMap2, $ZodSet2, $ZodEnum2, $ZodLiteral2, $ZodFile2, $ZodTransform2, $ZodOptional2, $ZodExactOptional2, $ZodNullable2, $ZodDefault2, $ZodPrefault2, $ZodNonOptional2, $ZodSuccess2, $ZodCatch2, $ZodNaN2, $ZodPipe2, $ZodCodec2, $ZodPreprocess2, $ZodReadonly2, $ZodTemplateLiteral2, $ZodFunction2, $ZodPromise2, $ZodLazy2, $ZodCustom2, $ZodCyclicError2, STATE2, NO_ISSUES2, recursive2, NONE2, ASSUMED2, PROVEN2, handoff2, open2, memo2, locales_exports2, error62, error210, error310, error410, error510, error63, error72, error82, error92, error102, error112, error122, error132, error142, error152, error162, error172, error182, error192, error202, error212, error222, error232, error242, error252, error262, error272, error282, error292, error302, error312, error322, capitalizeFirstCharacter2, error332, error342, error352, error362, error372, error382, error392, error402, error412, error422, error432, error442, error452, error462, error472, error482, error492, error502, error512, error522, error532, error542, error552, error562, error572, error582, error592, error602, error612, _a22, $output2, $input2, $ZodRegistry2, globalRegistry2, INVALID2, FALLBACK_FLAG2, ZodCompileAsyncError2, ZodCompileUnsupportedError2, WHEN_DEFAULTED_CHECKS2, PATTERN_IS_COMPLETE2, TimePrecision2, FOLDABLE_KEYS2, UNION_KEYS2, createToJSONSchemaMethod2, createStandardJSONSchemaMethod2, narrowMin2, narrowMax2, narrowBoth2, addDivisor2, addPattern2, intersectMime2, setFormat2, minContributor2, maxContributor2, formatContributor2, contributors2, formatMap2, exactPatterns2, exactPattern2, stringProcessor2, numberProcessor2, booleanProcessor2, bigintProcessor2, symbolProcessor2, nullProcessor2, undefinedProcessor2, voidProcessor2, neverProcessor2, anyProcessor2, unknownProcessor2, dateProcessor2, enumProcessor2, literalProcessor2, nanProcessor2, templateLiteralProcessor2, fileProcessor2, successProcessor2, customProcessor2, functionProcessor2, transformProcessor2, mapProcessor2, setProcessor2, arrayProcessor2, objectProcessor2, unionProcessor2, intersectionProcessor2, tupleProcessor2, pendingRecords2, recordProcessor2, nullableProcessor2, nonoptionalProcessor2, UNREPRESENTABLE_DEFAULT2, defaultProcessor2, prefaultProcessor2, catchProcessor2, pipeProcessor2, readonlyProcessor2, promiseProcessor2, optionalProcessor2, lazyProcessor2, allProcessors2, JSONSchemaGenerator2, json_schema_exports2, schemas_exports22, checks_exports22, _installedErrorProtos2, initializer22, ZodError2, ZodRealError2, parse22, parseAsync22, safeParse22, safeParseAsync22, encode22, decode22, encodeAsync22, decodeAsync22, safeEncode22, safeDecode22, safeEncodeAsync22, safeDecodeAsync22, ZodType2, _ZodString2, ZodString2, ZodStringFormat2, ZodISODateTime2, ZodISODate2, ZodISOTime2, ZodISODuration2, ZodEmail2, ZodGUID2, ZodUUID2, ZodURL2, ZodEmoji2, ZodNanoID2, ZodCUID3, ZodCUID22, ZodULID2, ZodXID2, ZodKSUID2, ZodIPv42, ZodMAC2, ZodIPv62, ZodCIDRv42, ZodCIDRv62, ZodBase642, ZodBase64URL2, ZodE1642, ZodCreditCard2, ZodIBAN2, ZodJWT2, ZodCustomStringFormat2, ZodNumber2, ZodNumberFormat2, ZodBoolean2, ZodBigInt2, ZodBigIntFormat2, ZodSymbol2, ZodUndefined2, ZodNull2, ZodAny2, ZodUnknown2, ZodNever2, ZodVoid2, ZodDate2, ZodArray2, ZodObject2, ZodUnion2, ZodXor2, ZodDiscriminatedUnion2, ZodIntersection2, ZodTuple2, ZodRecord2, ZodMap2, ZodSet2, ZodEnum2, ZodLiteral2, ZodFile2, ZodTransform2, ZodOptional2, ZodExactOptional2, ZodNullable2, ZodDefault2, ZodPrefault2, ZodNonOptional2, ZodSuccess2, ZodCatch2, ZodNaN2, ZodPipe2, ZodCodec2, ZodPreprocess2, ZodReadonly2, ZodTemplateLiteral2, ZodLazy2, ZodPromise2, ZodFunction2, ZodCustom2, describe22, meta22, ZodInstanceOf2, stringbool2, ZodIssueCode2, ZodFirstPartyTypeKind2, iso_exports2, z2, RECOGNIZED_KEYS2, SCHEMA_KEYWORDS2, SCHEMA_MAP_KEYWORDS2, fullTime2, RESOLVING2, coerce_exports2, RemoteInfo2, NamedInput2, ResultValue2, glossaryEntrySchema, glossaryDocumentSchema, glossaryReplaceRequestSchema, documentCodec, requestCodec, GLOSSARY_REMOTE;
 var init_remote_client = __esm({
   "../smart-dictation-provider/lib/remote-client.js"() {
     "use strict";
-    init_remote_info();
     __defProp2 = Object.defineProperty;
     __export2 = (target, all) => {
       for (var name in all)
@@ -38838,8 +38863,8 @@ ${content.join("\n")}
       let minItems = def.items.length;
       while (minItems > 0) {
         const item = def.items[minItems - 1];
-        const optional22 = ctx.io === "input" ? inputOptin2(item) !== void 0 : item._zod.optout === "optional";
-        if (!optional22)
+        const optional32 = ctx.io === "input" ? inputOptin2(item) !== void 0 : item._zod.optout === "optional";
+        if (!optional32)
           break;
         minItems--;
       }
@@ -40495,6 +40520,146 @@ ${content.join("\n")}
       number: () => number32,
       string: () => string32
     });
+    RemoteInfo2 = class {
+      constructor(spec, zod) {
+        __publicField(this, "spec");
+        __publicField(this, "zod");
+        __publicField(this, "index");
+        this.spec = spec;
+        this.zod = zod;
+      }
+      get package() {
+        return this.spec.package;
+      }
+      get descriptors() {
+        return this.resolve().descriptors;
+      }
+      get methods() {
+        return this.resolve().methods;
+      }
+      resolve() {
+        if (this.index !== void 0)
+          return this.index;
+        const zod = this.zod;
+        const descriptors = [];
+        const methods = /* @__PURE__ */ Object.create(null);
+        for (const [endpoint, definition] of Object.entries(this.spec.methods)) {
+          const separator = endpoint.indexOf("/");
+          const namespace = endpoint.slice(0, separator);
+          const method = endpoint.slice(separator + 1);
+          const parameters = definition.parameters.map((parameter) => ({ ...parameter, wire: parameter.wire ?? parameter.name }));
+          const descriptor = {
+            ...definition,
+            id: `${this.spec.package}#${endpoint}`,
+            namespace,
+            method,
+            parameters,
+            result: definition.result.description === void 0 ? definition.result : new ResultValue2(definition.result)
+          };
+          if (definition.invocation.kind === "direct") {
+            const inputs = [];
+            const direct = Object.assign(descriptor, {
+              input(options) {
+                var _a4;
+                const strict = options?.strict === true;
+                return inputs[_a4 = strict ? 1 : 0] ?? (inputs[_a4] = new NamedInput2(parameters, strict, zod));
+              },
+              invoke(remote, input22, signal) {
+                const named = input22;
+                const values = parameters.map((parameter) => named[parameter.wire]);
+                if (definition.cancellation !== void 0)
+                  values.push(signal);
+                const receiver = Reflect.get(remote, namespace);
+                const call = Reflect.get(receiver, method);
+                return call.apply(receiver, values);
+              }
+            });
+            methods[endpoint] = direct;
+          }
+          descriptors.push(descriptor);
+        }
+        return this.index = { descriptors, methods };
+      }
+    };
+    NamedInput2 = class {
+      constructor(parameters, strict, zod) {
+        __publicField(this, "parameters");
+        __publicField(this, "strict");
+        __publicField(this, "zod");
+        __publicField(this, "schema");
+        __publicField(this, "projection");
+        __publicField(this, "create", () => this.schema ?? (this.schema = this.zod.strictObject(Object.fromEntries(this.parameters.map((parameter) => {
+          const value = this.codec(parameter).create();
+          return [parameter.wire, optional22(parameter) ? value.optional() : value.nonoptional()];
+        })))));
+        this.parameters = parameters;
+        this.strict = strict;
+        this.zod = zod;
+      }
+      codec(parameter) {
+        return this.strict ? parameter.strictCodec : parameter.codec;
+      }
+      get jsonSchema() {
+        return this.project().jsonSchema;
+      }
+      get jsonSchemaError() {
+        return this.project().jsonSchemaError;
+      }
+      project() {
+        if (this.projection !== void 0)
+          return this.projection;
+        const unavailable = this.parameters.find((parameter) => this.codec(parameter).jsonSchema === void 0);
+        if (unavailable !== void 0) {
+          return this.projection = { jsonSchemaError: this.codec(unavailable).jsonSchemaError ?? `No JSON Schema for parameter ${unavailable.wire}` };
+        }
+        return this.projection = {
+          jsonSchema: {
+            type: "object",
+            properties: Object.fromEntries(this.parameters.map((parameter) => [parameter.wire, {
+              ...this.codec(parameter).jsonSchema,
+              ...parameter.description === void 0 ? {} : { description: parameter.description }
+            }])),
+            required: this.parameters.filter((parameter) => !optional22(parameter)).map((parameter) => parameter.wire),
+            additionalProperties: false
+          }
+        };
+      }
+    };
+    ResultValue2 = class {
+      constructor(spec) {
+        __publicField(this, "spec");
+        __publicField(this, "projection");
+        this.spec = spec;
+      }
+      get mode() {
+        return this.spec.mode;
+      }
+      get typeSymbol() {
+        return this.spec.typeSymbol;
+      }
+      get create() {
+        return this.spec.create;
+      }
+      get decode() {
+        return this.spec.decode;
+      }
+      get encode() {
+        return this.spec.encode;
+      }
+      get description() {
+        return this.spec.description;
+      }
+      get jsonSchemaError() {
+        return this.spec.jsonSchemaError;
+      }
+      get jsonSchema() {
+        if (this.projection === void 0) {
+          const schema = this.spec.jsonSchema;
+          this.projection = { value: schema === void 0 ? void 0 : { ...schema, description: this.spec.description } };
+        }
+        return this.projection.value;
+      }
+    };
     glossaryEntrySchema = external_exports2.object({
       id: external_exports2.string().min(1),
       canonical: external_exports2.string().min(1),
@@ -40525,7 +40690,7 @@ ${content.join("\n")}
       typeSymbol: "@triagmas/dsh-smart-dictation-provider#GlossaryReplaceRequest",
       create: () => glossaryReplaceRequestSchema
     };
-    GLOSSARY_REMOTE = createTypertRemoteInfo({
+    GLOSSARY_REMOTE = createTypertRemoteInfo2({
       package: "@triagmas/dsh-smart-dictation-provider",
       methods: {
         "glossary/read": {

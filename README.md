@@ -4,7 +4,7 @@
 латиницей, пунктуация, личный словарь и обучение только после подтверждения. Аудио и текст не
 покидают машину: облачные speech API не используются.
 
-**Статус:** `1.0.2`, DSH Web, локальный GigaAM v3 E2E CTC INT8.
+**Статус:** `1.0.3`, DSH Web, локальный GigaAM v3 E2E CTC INT8.
 
 ## Возможности
 
@@ -25,7 +25,7 @@
 
 ## Установка
 
-Нужны DSH `0.2.2-rc.3`–`0.2.x`, Node.js 22.19+, рабочий микрофон и ~400 МБ свободного места.
+Нужны DSH `0.2.3-alpha.4`–`0.2.x`, Node.js 22.19+, рабочий микрофон и ~400 МБ свободного места.
 
 Из npm:
 
@@ -36,7 +36,7 @@ dsh plugin --profile web add @triagmas/dsh-smart-dictation
 Или из GitHub Release, если npm недоступен:
 
 ```bash
-dsh plugin --profile web add https://github.com/triagmas/smart-dictation-dsh/releases/download/v1.0.2/smart-dictation-dsh-bundle-1.0.2.tgz
+dsh plugin --profile web add https://github.com/triagmas/smart-dictation-dsh/releases/download/v1.0.3/smart-dictation-dsh-bundle-1.0.3.tgz
 ```
 
 Перезапустите DSH и разрешите микрофон для адреса DSH Web. Первая диктовка сама подготовит модель;
