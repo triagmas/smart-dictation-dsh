@@ -17,3 +17,5 @@
 
 - `onnxruntime-node` is distributed under the MIT license.
 - Source: https://github.com/microsoft/onnxruntime
+
+- TinyASR WebAssembly build: `tinyasr` (Apache-2.0), see `tinyasr/NOTICE.md`.

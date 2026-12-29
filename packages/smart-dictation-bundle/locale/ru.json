@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Smart Dictation",
-    "description": "Локальная диктовка по-русски с английскими терминами и личным словарём.",
+    "description": "Локальная диктовка по-русски и по-английски с личным словарём; GigaAM и TinyASR.",
     "detail": "docs/DETAIL.md"
   }
 }

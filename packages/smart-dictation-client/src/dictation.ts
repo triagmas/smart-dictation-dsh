@@ -9,6 +9,7 @@ export interface InsertionActions {
 export interface SpeechRequest {
   audioBase64: string
   language?: string
+  providerId?: string
 }
 
 export type SpeechTranscriber = (
@@ -26,11 +27,17 @@ export type DictationOutcome =
   | { status: 'cancelled' }
   | { status: 'failed'; message: string }
 
+export interface DictationSelection {
+  providerId?: string
+  language?: string
+}
+
 export interface DictationControllerOptions {
   insert: InsertionActions
   transcribe: SpeechTranscriber
   glossary?: () => readonly GlossaryEntry[]
   glossarySource?: () => string
+  selection?: () => DictationSelection
 }
 
 /** Keeps the insertion span and a conflicting transcript until the user decides. */
@@ -39,6 +46,7 @@ export class DictationController {
   private readonly transcribeSpeech: SpeechTranscriber
   private readonly glossaryEntries: () => readonly GlossaryEntry[]
   private readonly source: () => string
+  private readonly selected: () => DictationSelection
   private span: unknown
   private hasSpan = false
   private pendingText = ''
@@ -50,6 +58,7 @@ export class DictationController {
     this.transcribeSpeech = options.transcribe
     this.glossaryEntries = options.glossary ?? (() => [])
     this.source = options.glossarySource ?? (() => 'empty')
+    this.selected = options.selection ?? (() => ({}))
   }
 
   get pending(): string {
@@ -80,7 +89,12 @@ export class DictationController {
   async insert(wav: Uint8Array, signal?: AbortSignal): Promise<DictationOutcome> {
     if (this.cancelled) return { status: 'cancelled' }
     if (!this.hasSpan) this.begin()
-    const result = await this.transcribeSpeech({ audioBase64: base64Wav(wav), language: 'ru' }, signal)
+    const selection = this.selected()
+    const result = await this.transcribeSpeech({
+      audioBase64: base64Wav(wav),
+      language: selection.language ?? 'ru',
+      ...(selection.providerId === undefined ? {} : { providerId: selection.providerId })
+    }, signal)
     if (this.cancelled) return { status: 'cancelled' }
     if (!result.ok) return { status: 'failed', message: result.error.message }
     const processed = processTranscript(result.value.text, this.glossaryEntries())

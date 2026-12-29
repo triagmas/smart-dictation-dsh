@@ -1,6 +1,6 @@
 {
   "name": "@triagmas/dsh-smart-dictation-provider",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "private": false,
   "type": "module",
   "main": "lib/index.js",
@@ -41,12 +41,12 @@
     "@smart-dictation/core": "workspace:*",
     "esbuild": "^0.28.2",
     "zod": "4.6.6",
-    "@deepseek-ai/dsh-typert-protocol": "0.2.3-alpha.4",
-    "@deepseek-ai/schemastery": "~3.20.0-alpha.3",
-    "@deepseek-ai/cordis": "~4.2.0-alpha.3",
-    "@deepseek-ai/dsh-experimental-speech-to-text": "0.2.3-alpha.4"
+    "@deepseek-ai/dsh-typert-protocol": "0.4.0-rc.2",
+    "@deepseek-ai/schemastery": "~3.21.0",
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-experimental-speech-to-text": "0.4.0-rc.2"
   },
-  "description": "Host-local GigaAM v3 Russian speech recognition provider for DeepSeek Harness.",
+  "description": "Host-local GigaAM v3 and TinyASR speech recognition providers for DeepSeek Harness.",
   "license": "MIT",
   "author": "triagmas",
   "homepage": "https://github.com/triagmas/smart-dictation-dsh#readme",
@@ -66,11 +66,14 @@
     "gigaam",
     "russian",
     "local",
-    "onnx"
+    "onnx",
+    "tinyasr",
+    "english",
+    "wasm"
   ],
   "engines": {
     "node": ">=22.19",
-    "dsh": ">=0.2.3-alpha.4 <0.3.0"
+    "dsh": "^0.4.0-rc.2"
   },
   "publishConfig": {
     "access": "public"

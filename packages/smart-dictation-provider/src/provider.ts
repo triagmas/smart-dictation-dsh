@@ -17,7 +17,7 @@ const MAX_AUDIO_SECONDS = 120
 const MAX_AUDIO_SAMPLES = MAX_AUDIO_SECONDS * 16000
 
 export interface ProviderRecognizer {
-  transcribe(wav: Uint8Array, signal?: AbortSignal): Promise<string>
+  transcribe(wav: Uint8Array, signal?: AbortSignal, language?: string): Promise<string>
   close(): Promise<void>
 }
 
@@ -190,7 +190,7 @@ export class GigaAmProvider implements SpeechProvider {
     const startedAt = performance.now()
     let text: string
     try {
-      text = await recognizer.transcribe(input.audio, signal)
+      text = await recognizer.transcribe(input.audio, signal, input.language)
     } catch (error) {
       if (signal.aborted || isAbort(error)) throw error
       throw error

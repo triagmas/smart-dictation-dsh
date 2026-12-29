@@ -24,6 +24,18 @@ export interface ModelStatus {
   readonly totalBytes?: number
 }
 
+export interface SpeechModelInfo {
+  readonly id: string
+  readonly name: string
+  readonly languages: readonly string[]
+  readonly preparation: ModelStatus
+}
+
+export interface SettingsSelection {
+  readonly providerId: string
+  readonly language: string
+}
+
 export interface SettingsActions {
   glossary: {
     current: GlossarySnapshot
@@ -33,8 +45,10 @@ export interface SettingsActions {
   }
   /** Re-read the canonical Host glossary after a transport failure. */
   reloadGlossary?(): Promise<unknown>
-  modelStatus?(): Promise<ModelStatus | undefined>
-  prepareModel?(): Promise<void>
+  speechModels?(): Promise<readonly SpeechModelInfo[]>
+  prepareModel?(providerId: string): Promise<void>
+  speechSelection?(): SettingsSelection
+  setSpeechSelection?(selection: SettingsSelection): void
 }
 
 type Notice = { readonly text: string; readonly kind: 'ok' | 'error' | 'info' }
@@ -105,9 +119,10 @@ function useSettingsStyle() {
 }
 
 /** Settings page and bundle page: model preparation, durable glossary and learning. */
-export function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }: SettingsActions) {
+export function Settings({ glossary, reloadGlossary, speechModels, prepareModel, speechSelection, setSpeechSelection }: SettingsActions) {
   const [snapshot, setSnapshot] = useState(glossary.current)
-  const [model, setModel] = useState<ModelStatus | undefined>()
+  const [models, setModels] = useState<readonly SpeechModelInfo[] | undefined>()
+  const [selection, setSelection] = useState<SettingsSelection>(() => speechSelection?.() ?? { providerId: 'gigaam-local', language: 'ru' })
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [modelBusy, setModelBusy] = useState(false)
@@ -125,13 +140,44 @@ export function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }
   }, [glossary])
 
   useEffect(() => {
-    if (!modelStatus) return
+    if (!speechModels) return
     let alive = true
-    void modelStatus()
-      .then((next) => { if (alive) setModel(next) })
+    void speechModels()
+      .then((next) => {
+        if (!alive) return
+        setModels(next)
+        const synced = speechSelection?.()
+        if (synced && alive) setSelection(synced)
+      })
       .catch(() => { /* the model card keeps its unknown state */ })
     return () => { alive = false }
-  }, [modelStatus])
+  }, [speechModels, speechSelection])
+
+  const selectedModel = models?.find((item) => item.id === selection.providerId) ?? models?.[0]
+  const model = selectedModel?.preparation
+  const languages = selectedModel?.languages ?? ['ru']
+  const activeSelection: SettingsSelection = selectedModel === undefined
+    ? selection
+    : {
+        providerId: selectedModel.id,
+        language: selectedModel.languages.includes(selection.language)
+          ? selection.language
+          : selectedModel.languages[0] ?? selection.language
+      }
+  const selectProvider = (providerId: string) => {
+    const next = models?.find((item) => item.id === providerId)
+    const language = next?.languages.includes(activeSelection.language)
+      ? activeSelection.language
+      : next?.languages[0] ?? activeSelection.language
+    const value = { providerId, language }
+    setSelection(value)
+    setSpeechSelection?.(value)
+  }
+  const selectLanguage = (language: string) => {
+    const value = { ...activeSelection, language }
+    setSelection(value)
+    setSpeechSelection?.(value)
+  }
 
   const entries = snapshot.document.entries
   const filtered = useMemo(() => {
@@ -147,16 +193,17 @@ export function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }
   const preparing = modelBusy || (model !== undefined && ['checking', 'downloading', 'loading', 'waking', 'cancelling'].includes(model.phase))
   const writable = snapshot.writable && snapshot.origin === 'host'
 
-  async function waitForModel(): Promise<void> {
-    if (!modelStatus) return
+  async function waitForModel(providerId: string): Promise<void> {
+    if (!speechModels) return
     const deadline = Date.now() + 15 * 60 * 1000
     while (Date.now() < deadline) {
-      const next = await modelStatus()
-      if (next) {
-        setModel(next)
-        if (next.phase === 'ready') return
-        if (next.phase === 'failed') throw new Error(next.message ?? 'Не удалось подготовить модель.')
-        if (next.phase === 'cancelled') throw new Error('Подготовка модели отменена.')
+      const next = await speechModels()
+      setModels(next)
+      const state = next.find((item) => item.id === providerId)?.preparation
+      if (state) {
+        if (state.phase === 'ready') return
+        if (state.phase === 'failed') throw new Error(state.message ?? 'Не удалось подготовить модель.')
+        if (state.phase === 'cancelled') throw new Error('Подготовка модели отменена.')
       }
       await new Promise((resolve) => setTimeout(resolve, 800))
     }
@@ -165,11 +212,12 @@ export function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }
 
   const prepare = async () => {
     if (!prepareModel) return
+    const providerId = activeSelection.providerId
     setModelBusy(true)
     setNotice({ text: 'Готовлю модель. Это может занять несколько минут.', kind: 'info' })
     try {
-      await prepareModel()
-      await waitForModel()
+      await prepareModel(providerId)
+      await waitForModel(providerId)
       setNotice({ text: 'Модель готова к работе.', kind: 'ok' })
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : 'Не удалось подготовить модель.', kind: 'error' })
@@ -245,7 +293,7 @@ export function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }
         <div>
           <h1 className="sd-title" id="sd-title">Smart Dictation</h1>
           <p className="sd-sub">
-            Локальная диктовка для DSH: русская речь с английскими терминами, знаки препинания
+            Локальная диктовка для DSH: русская и английская речь, знаки препинания
             и личный словарь. Аудио и модель не покидают эту машину.
           </p>
         </div>
@@ -255,13 +303,13 @@ export function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }
       <div className="sd-stats">
         <div className="sd-card sd-stat">
           <span className="sd-stat-label">Провайдер</span>
-          <strong className="sd-stat-value">GigaAM v3</strong>
-          <span className="sd-stat-detail">INT8 · офлайн</span>
+          <strong className="sd-stat-value">{selectedModel?.name ?? 'GigaAM v3'}</strong>
+          <span className="sd-stat-detail">офлайн · без облака</span>
         </div>
         <div className="sd-card sd-stat">
           <span className="sd-stat-label">Модель</span>
           <strong className="sd-stat-value">{phase.label}</strong>
-          <span className="sd-stat-detail">{model?.phase === 'downloading' ? phase.detail : '~225 МБ на диске'}</span>
+          <span className="sd-stat-detail">{model?.phase === 'downloading' ? phase.detail : activeSelection.providerId === 'tinyasr-local' ? '~34 МБ + VAD' : '~225 МБ на диске'}</span>
         </div>
         <div className="sd-card sd-stat">
           <span className="sd-stat-label">Словарь</span>
@@ -273,15 +321,51 @@ export function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }
       <section className="sd-card" aria-labelledby="sd-model-title">
         <div className="sd-card-head">
           <div>
-            <h2 className="sd-card-title" id="sd-model-title">Модель</h2>
-            <p className="sd-card-sub">Распознавание работает на этом компьютере. При первом запуске модель скачивается один раз.</p>
+            <h2 className="sd-card-title" id="sd-model-title">Распознавание речи</h2>
+            <p className="sd-card-sub">Работает на этом компьютере. Модель скачивается один раз при первом использовании.</p>
           </div>
           <span className={`sd-badge sd-badge-${phase.tone}`}>{phase.label}</span>
         </div>
 
+        <div className="sd-providers" role="radiogroup" aria-label="Модель распознавания">
+          {(models ?? []).map((item) => (
+            <label key={item.id} className={`sd-provider${activeSelection.providerId === item.id ? ' sd-provider-active' : ''}`}>
+              <input
+                type="radio"
+                name="sd-provider"
+                value={item.id}
+                checked={activeSelection.providerId === item.id}
+                onChange={() => selectProvider(item.id)}
+              />
+              <span className="sd-provider-copy">
+                <strong>{item.id === 'tinyasr-local' ? 'TinyASR (Telegram)' : item.id === 'gigaam-local' ? 'GigaAM v3' : item.name}</strong>
+                <span>{item.id === 'tinyasr-local' ? 'Русский и английский · ~34 МБ' : item.id === 'gigaam-local' ? 'Русский + английские термины · ~225 МБ' : item.languages.join(', ')}</span>
+              </span>
+            </label>
+          ))}
+          {models === undefined && <p className="sd-help">Загружаю список моделей…</p>}
+        </div>
+
+        {languages.length > 1 && (
+          <div className="sd-languages" role="group" aria-label="Язык распознавания">
+            <span className="sd-help">Язык:</span>
+            {languages.map((language) => (
+              <button
+                key={language}
+                type="button"
+                className={`sd-lang${activeSelection.language === language ? ' sd-lang-active' : ''}`}
+                aria-pressed={activeSelection.language === language}
+                onClick={() => selectLanguage(language)}
+              >
+                {language === 'ru' ? 'Русский' : language === 'en' ? 'English' : language}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="sd-model-row">
           <div className="sd-model-copy">
-            <code className="sd-path">~/.dsh/speech-to-text/gigaam-v3</code>
+            <code className="sd-path">{activeSelection.providerId === 'tinyasr-local' ? '~/.dsh/speech-to-text/tinyasr' : '~/.dsh/speech-to-text/gigaam-v3'}</code>
             <p className="sd-help">{phase.detail}</p>
             {model?.phase === 'downloading' && (
               <div
@@ -452,6 +536,16 @@ const SETTINGS_CSS = `
 .sd-button-primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}
 .sd-button-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover);border-color:var(--dsw-alias-button-primary-hover);color:var(--dsw-alias-label-primary-foreground)}
 .sd-button-small{min-height:26px;padding:3px 9px;font-size:11.5px}
+.sd-providers{display:grid;gap:8px;margin-bottom:12px}
+.sd-provider{display:flex;align-items:center;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:9px 11px;cursor:pointer;min-width:0}
+.sd-provider input{margin:0;accent-color:var(--dsw-alias-brand-primary)}
+.sd-provider-active{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 7%,transparent)}
+.sd-provider-copy{display:grid;gap:1px;min-width:0}
+.sd-provider-copy strong{font-size:12.5px;font-weight:600}
+.sd-provider-copy span{color:var(--dsw-alias-label-secondary);font-size:11.5px}
+.sd-languages{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.sd-lang{appearance:none;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);border-radius:999px;padding:4px 11px;font:inherit;font-size:11.5px;font-weight:550;cursor:pointer}
+.sd-lang-active{color:var(--dsw-alias-label-primary-foreground);background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
 .sd-model-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .sd-model-copy{display:grid;gap:7px;min-width:0;flex:1 1 320px}
 .sd-path{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-family:var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11.5px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:6px;padding:2px 6px;color:var(--dsw-alias-label-secondary)}

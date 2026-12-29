@@ -19721,7 +19721,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.2.3-alpha.4_@deepseek-ai+cordis@4.2.0-alpha.3_@deeps_5d4ee3c030944b2c94628f6c418d6feb/node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js
+// ../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.4.0-rc.2_@deepseek-ai+cordis@4.3.0_@deepseek-ai+dsh-_e82d283414ace24ea3a4520dca6807c8/node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js
 function createTypertRemoteInfo(spec, zod) {
   return new RemoteInfo(spec, zod);
 }

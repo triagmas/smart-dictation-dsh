@@ -1,8 +1,8 @@
 {
   "name": "@triagmas/dsh-smart-dictation",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "private": false,
-  "description": "Local Russian dictation with English technical terms and a durable personal glossary for DeepSeek Harness.",
+  "description": "Local Russian and English dictation with a personal glossary for DeepSeek Harness.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -51,11 +51,14 @@
     "speech-to-text",
     "russian",
     "gigaam",
-    "glossary"
+    "glossary",
+    "english",
+    "tinyasr",
+    "wasm"
   ],
   "engines": {
     "node": ">=22.19",
-    "dsh": ">=0.2.3-alpha.4 <0.3.0"
+    "dsh": "^0.4.0-rc.2"
   },
   "icon": "./icon.png",
   "publishConfig": {

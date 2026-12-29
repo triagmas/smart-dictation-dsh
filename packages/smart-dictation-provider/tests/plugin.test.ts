@@ -29,13 +29,13 @@ describe('smart-dictation host plugin', () => {
 
     expect(name).toBe('smart-dictation')
     expect(inject).toContain('speechToText')
-    expect(register).toHaveBeenCalledOnce()
-    const provider = register.mock.calls[0]![0] as { info: { id: string; location: string } }
-    expect(provider.info.id).toBe('gigaam-local')
-    expect(provider.info.location).toBe('host-local')
+    expect(register).toHaveBeenCalledTimes(2)
+    const providers = register.mock.calls.map((call) => call[0] as { info: { id: string; location: string } })
+    expect(providers.map((provider) => provider.info.id)).toEqual(['gigaam-local', 'tinyasr-local'])
+    expect(providers.every((provider) => provider.info.location === 'host-local')).toBe(true)
 
     await dispose?.()
-    expect(unregister).toHaveBeenCalledOnce()
+    expect(unregister).toHaveBeenCalledTimes(2)
   })
 
   it('rejects a relative data root', () => {

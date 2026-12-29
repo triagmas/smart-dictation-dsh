@@ -1,3 +1,36 @@
+# Приёмка Smart Dictation 1.1.0
+
+Дата: 2026-12-30. Платформа: DSH Web `0.4.0-rc.2`, Linux, Node.js 22.23.5.
+
+## Причина поломки на DSH 0.4
+
+Пакеты 1.0.3 объявляли `engines.dsh >=0.2.3-alpha.4 <0.3.0`. DSH 0.4.0-rc.2 счёл bundle
+несовместимым и не включил его в `dsh.profile.bundles`. Версии зависимостей и `engines.dsh`
+обновлены до `0.4.0-rc.2` / `^0.4.0-rc.2`, клиентские injection-имена Remote переведены на
+`remote:speech` и `remote:glossary`.
+
+## Автоматические и стендовые проверки
+
+| Проверка | Результат |
+| --- | --- |
+| `pnpm typecheck` | PASS |
+| `TINYASR_FIXTURE_DIR=... pnpm vitest run` | 124 passed, 2 skipped; 25 файлов (23 passed, 2 skipped) |
+| Сборка provider/client | PASS |
+| `pnpm release:pack` | PASS, 3 tarball 1.1.0 |
+| `pnpm release:verify` | PASS: SHA-256, `assets/gigaam_v3.onnx`, `assets/tinyasr/tinyasr.wasm`, locale, icon |
+| Установка bundle 1.1.0 в чистый `DSH_HOME` | PASS, bundle включён в `dsh.profile.bundles` |
+| `POST /api/speech/catalog` в DSH 0.4 | HTTP 200; провайдеры `gigaam-local` и `tinyasr-local` |
+| `speech/prepare` TinyASR | PASS: скачаны и проверены 3 файла (`en-ru-uk`, `silero_vad`, `tinypar`) |
+| `speech/transcribe` TinyASR, `ru` | «Покажите мне мои последние транзакции.»; 6.74 с аудио за 0.38 с |
+| `speech/transcribe` TinyASR, `en` | «Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel.»; 5.86 с за 0.46 с |
+| GigaAM с кэшированной моделью | PASS: «Покажите мне мои последние транзакции.» |
+| Живой профиль `web` | bundle 1.1.0 установлен; строки `speech-to-text`, провайдер, API и клиент активны |
+
+Не проверялось: реальный микрофон и отображение обновлённых настроек в браузере (нужна ручная
+проверка владельца после перезагрузки страницы).
+
+---
+
 # Приёмка Smart Dictation 1.0.2
 
 Дата: 2026-11-15. Платформа: DSH Web, Linux, Chromium.

@@ -52,9 +52,9 @@ var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "
 var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "access private method"), method);
 
 // src/index.ts
-import { isAbsolute as isAbsolute2 } from "node:path";
+import { dirname, isAbsolute as isAbsolute2, join as join3 } from "node:path";
 
-// ../../node_modules/.pnpm/@deepseek-ai+cosmokit@1.10.0-alpha.3/node_modules/@deepseek-ai/cosmokit/lib/index.js
+// ../../node_modules/.pnpm/@deepseek-ai+cosmokit@1.11.0/node_modules/@deepseek-ai/cosmokit/lib/index.js
 function isNullable(value) {
   return value === null || value === void 0;
 }
@@ -315,7 +315,7 @@ var Time;
   Time2.template = template;
 })(Time || (Time = {}));
 
-// ../../node_modules/.pnpm/@deepseek-ai+schemastery@3.20.0-alpha.3/node_modules/@deepseek-ai/schemastery/lib/index.mjs
+// ../../node_modules/.pnpm/@deepseek-ai+schemastery@3.21.0/node_modules/@deepseek-ai/schemastery/lib/index.mjs
 var kSchema = /* @__PURE__ */ Symbol.for("schemastery");
 var kValidationError = /* @__PURE__ */ Symbol.for("ValidationError");
 globalThis.__schemastery_index__ ??= 0;
@@ -1535,7 +1535,7 @@ var GigaAmProvider = class {
     const startedAt = performance.now();
     let text;
     try {
-      text = await recognizer.transcribe(input2.audio, signal);
+      text = await recognizer.transcribe(input2.audio, signal, input2.language);
     } catch (error62) {
       if (signal.aborted || isAbort(error62)) throw error62;
       throw error62;
@@ -1570,7 +1570,429 @@ var GigaAmProvider = class {
   }
 };
 
-// ../../node_modules/.pnpm/@deepseek-ai+cordis@4.2.0-alpha.3_@deepseek-ai+cordis-plugin-include@1.1.0_@deepseek-ai_f4e847e88889681a9db5b4777b3034d4/node_modules/@deepseek-ai/cordis/lib/index.js
+// src/tinyasr.ts
+import { readFile as readFile2 } from "node:fs/promises";
+import { gunzipSync } from "node:zlib";
+var CHUNK_SAMPLES = 8e4;
+var ERR_BUF_SIZE = 512;
+var PARA_ERR_BUF_SIZE = 256;
+var MAX_AUDIO_SAMPLES2 = 120 * 16e3;
+var MODEL_LANGUAGES = ["ru", "en", "uk"];
+function readCString(x, ptr) {
+  if (!ptr) return null;
+  const bytes = new Uint8Array(x.memory.buffer);
+  let end = ptr;
+  while (bytes[end] !== 0) end += 1;
+  return new TextDecoder().decode(bytes.subarray(ptr, end));
+}
+function joinTinyAsrPieces(pieces) {
+  let out = "";
+  for (const piece of pieces) {
+    if (!piece) continue;
+    if (!out) {
+      out = piece;
+      continue;
+    }
+    const last = out.charCodeAt(out.length - 1);
+    const first = piece.charCodeAt(0);
+    const lastIsSpace = last === 32 || last === 10 || last === 13 || last === 9;
+    const firstIsSpace = first === 32 || first === 10 || first === 13 || first === 9;
+    out += lastIsSpace || firstIsSpace ? piece : ` ${piece}`;
+  }
+  return out;
+}
+async function readGunzipped(path) {
+  return gunzipSync(await readFile2(path));
+}
+var TinyAsrRecognizer = class _TinyAsrRecognizer {
+  constructor(x, modelPtr, beam) {
+    this.x = x;
+    this.modelPtr = modelPtr;
+    this.beam = beam;
+  }
+  x;
+  modelPtr;
+  beam;
+  closed = false;
+  static async create(paths, options = {}) {
+    const beam = options.beam ?? 4;
+    if (!Number.isInteger(beam) || beam < 0) throw new Error("TinyASR beam must be a non-negative integer");
+    const [wasmBytes, modelBytes, vadBytes, paraBytes] = await Promise.all([
+      readFile2(paths.wasm),
+      readGunzipped(paths.model),
+      readGunzipped(paths.vad),
+      readFile2(paths.para).then((raw) => gunzipSync(raw)).catch(() => void 0)
+    ]);
+    let module;
+    try {
+      module = new WebAssembly.Module(wasmBytes);
+    } catch (error62) {
+      throw new Error(`TinyASR wasm is invalid: ${error62 instanceof Error ? error62.message : String(error62)}`);
+    }
+    for (const parameter of WebAssembly.Module.imports(module)) {
+      if (parameter.module !== "env" || parameter.name !== "now") {
+        throw new Error(`TinyASR wasm has unsupported import ${parameter.module}.${parameter.name}`);
+      }
+    }
+    const instance = new WebAssembly.Instance(module, {
+      env: { now: () => performance.now() / 1e3 }
+    });
+    const x = instance.exports;
+    for (const name2 of [
+      "memory",
+      "tinyasr_alloc",
+      "tinyasr_dealloc",
+      "tinyasr_load",
+      "tinyasr_free",
+      "tinyasr_file_new",
+      "tinyasr_file_push",
+      "tinyasr_file_finish",
+      "tinyasr_file_next",
+      "tinyasr_file_free"
+    ]) {
+      if (!(name2 in x)) throw new Error(`TinyASR wasm is missing export ${name2}`);
+    }
+    const allocate = (bytes) => {
+      const pointer = x.tinyasr_alloc(bytes.byteLength);
+      if (!pointer) throw new Error(`TinyASR wasm is out of memory for ${bytes.byteLength} bytes`);
+      new Uint8Array(x.memory.buffer, pointer, bytes.byteLength).set(bytes);
+      return pointer;
+    };
+    let modelPtr = 0;
+    let modelInput = 0;
+    let vadInput = 0;
+    let paraInput = 0;
+    let errPtr = 0;
+    let paraErrPtr = 0;
+    try {
+      modelInput = allocate(modelBytes);
+      vadInput = allocate(vadBytes);
+      errPtr = x.tinyasr_alloc(ERR_BUF_SIZE);
+      if (!errPtr) throw new Error("TinyASR wasm is out of memory for the error buffer");
+      new Uint8Array(x.memory.buffer)[errPtr] = 0;
+      modelPtr = x.tinyasr_load(
+        modelInput,
+        modelBytes.byteLength,
+        vadInput,
+        vadBytes.byteLength,
+        errPtr,
+        ERR_BUF_SIZE
+      );
+      if (!modelPtr) {
+        throw new Error(`TinyASR model could not be loaded: ${readCString(x, errPtr) ?? "unknown error"}`);
+      }
+      if (paraBytes && x.tinyasr_set_para) {
+        paraInput = allocate(paraBytes);
+        paraErrPtr = x.tinyasr_alloc(PARA_ERR_BUF_SIZE);
+        if (!paraErrPtr) throw new Error("TinyASR wasm is out of memory for the paragraph error buffer");
+        new Uint8Array(x.memory.buffer)[paraErrPtr] = 0;
+        const ok = x.tinyasr_set_para(modelPtr, paraInput, paraBytes.byteLength, paraErrPtr, PARA_ERR_BUF_SIZE);
+        if (!ok) {
+          throw new Error(`TinyASR paragraph model could not be loaded: ${readCString(x, paraErrPtr) ?? "unknown error"}`);
+        }
+      }
+    } catch (error62) {
+      if (modelPtr) x.tinyasr_free(modelPtr);
+      throw error62;
+    } finally {
+      if (modelInput) x.tinyasr_dealloc(modelInput, modelBytes.byteLength);
+      if (vadInput) x.tinyasr_dealloc(vadInput, vadBytes.byteLength);
+      if (paraInput && paraBytes) x.tinyasr_dealloc(paraInput, paraBytes.byteLength);
+      if (errPtr) x.tinyasr_dealloc(errPtr, ERR_BUF_SIZE);
+      if (paraErrPtr) x.tinyasr_dealloc(paraErrPtr, PARA_ERR_BUF_SIZE);
+    }
+    return new _TinyAsrRecognizer(x, modelPtr, beam);
+  }
+  async transcribe(wav, signal, language = "ru") {
+    if (this.closed) throw new Error("TinyASR recognizer is closed");
+    signal?.throwIfAborted();
+    const code = language.toLowerCase();
+    if (!MODEL_LANGUAGES.includes(code)) {
+      throw new Error(`TinyASR does not support language: ${language}`);
+    }
+    const { samples } = decodeWav(wav);
+    if (samples.length === 0) throw new Error("empty audio");
+    if (samples.length > MAX_AUDIO_SAMPLES2) throw new Error("TinyASR audio is longer than 120 seconds");
+    const text = this.transcribePcm(samples, code);
+    signal?.throwIfAborted();
+    return text;
+  }
+  transcribePcm(samples, language) {
+    const x = this.x;
+    const langBytes = new TextEncoder().encode(`${language}\0`);
+    let langPtr = 0;
+    let errPtr = 0;
+    let filePtr = 0;
+    let audioPtr = 0;
+    const chunkSamples = Math.min(CHUNK_SAMPLES, samples.length);
+    const audioBytes = chunkSamples * 4;
+    const pieces = [];
+    const drain = () => {
+      for (; ; ) {
+        const jsonPtr = x.tinyasr_file_next(filePtr);
+        if (!jsonPtr) break;
+        const json2 = readCString(x, jsonPtr);
+        if (!json2) continue;
+        let parsed;
+        try {
+          parsed = JSON.parse(json2);
+        } catch {
+          throw new Error("TinyASR returned invalid JSON");
+        }
+        if (!Array.isArray(parsed)) continue;
+        for (const item of parsed) {
+          if (typeof item === "object" && item !== null && "text" in item && typeof item.text === "string" && item.text.length > 0) {
+            pieces.push(item.text);
+          }
+        }
+      }
+    };
+    try {
+      const allocate = (bytes) => {
+        const pointer = x.tinyasr_alloc(bytes.byteLength);
+        if (!pointer) throw new Error(`TinyASR wasm is out of memory for ${bytes.byteLength} bytes`);
+        new Uint8Array(x.memory.buffer, pointer, bytes.byteLength).set(bytes);
+        return pointer;
+      };
+      langPtr = allocate(langBytes);
+      errPtr = x.tinyasr_alloc(ERR_BUF_SIZE);
+      if (!errPtr) throw new Error("TinyASR wasm is out of memory for the error buffer");
+      new Uint8Array(x.memory.buffer)[errPtr] = 0;
+      filePtr = x.tinyasr_file_new(this.modelPtr, langPtr, this.beam, errPtr, ERR_BUF_SIZE);
+      if (!filePtr) {
+        throw new Error(`TinyASR file could not start: ${readCString(x, errPtr) ?? "unknown error"}`);
+      }
+      audioPtr = x.tinyasr_alloc(audioBytes);
+      if (!audioPtr) throw new Error("TinyASR wasm is out of memory for audio");
+      for (let offset = 0; offset < samples.length; offset += chunkSamples) {
+        const count = Math.min(chunkSamples, samples.length - offset);
+        new Float32Array(x.memory.buffer, audioPtr, count).set(samples.subarray(offset, offset + count));
+        x.tinyasr_file_push(filePtr, audioPtr, count);
+        drain();
+      }
+      x.tinyasr_file_finish(filePtr);
+      drain();
+      return joinTinyAsrPieces(pieces);
+    } finally {
+      if (filePtr) x.tinyasr_file_free(filePtr);
+      if (audioPtr) x.tinyasr_dealloc(audioPtr, audioBytes);
+      if (langPtr) x.tinyasr_dealloc(langPtr, langBytes.byteLength);
+      if (errPtr) x.tinyasr_dealloc(errPtr, ERR_BUF_SIZE);
+    }
+  }
+  async close() {
+    if (this.closed) return;
+    this.closed = true;
+    this.x.tinyasr_free(this.modelPtr);
+  }
+};
+
+// src/tinyasr-provider.ts
+var MAX_AUDIO_SECONDS3 = 120;
+var MAX_AUDIO_SAMPLES3 = MAX_AUDIO_SECONDS3 * 16e3;
+var SUPPORTED_LANGUAGES = ["ru", "en", "auto"];
+function isAbort2(error62) {
+  return typeof error62 === "object" && error62 !== null && "name" in error62 && error62.name === "AbortError";
+}
+var TinyAsrProvider = class {
+  info;
+  preparation;
+  model;
+  wasmPath;
+  threads;
+  createRecognizer;
+  recognizer;
+  recognizerPromise;
+  tail = Promise.resolve();
+  closed = false;
+  preparing = false;
+  prepareStartedAt = 0;
+  phase = "unprepared";
+  phaseStartedAt = Date.now();
+  constructor(options) {
+    this.model = options.model;
+    this.wasmPath = options.wasmPath;
+    this.threads = options.threads ?? 4;
+    this.createRecognizer = options.createRecognizer ?? (async (paths, settings) => TinyAsrRecognizer.create(paths, { threads: settings.threads }));
+    this.info = {
+      id: "tinyasr-local",
+      name: "TinyASR (Telegram, RU/EN, local)",
+      location: "host-local",
+      languages: [...SUPPORTED_LANGUAGES],
+      downloadSources: [...this.model.sources()],
+      setupEstimate: {
+        recommendedDiskBytes: 150 * 1024 * 1024,
+        expectedMemoryBytes: 300 * 1024 * 1024,
+        minimumMinutes: 1,
+        maximumMinutes: 5
+      }
+    };
+    this.preparation = {
+      snapshot: () => this.preparationSnapshot(),
+      subscribe: (listener) => this.model.subscribe(() => listener()),
+      prepare: (options2) => {
+        this.startPreparation(options2);
+      },
+      cancel: async () => {
+        await this.model.cancel();
+        this.preparing = false;
+      }
+    };
+  }
+  transcribe(input2, signal) {
+    const job = this.tail.then(
+      async () => await this.perform(input2, signal),
+      async () => await this.perform(input2, signal)
+    );
+    this.tail = job.then(() => void 0, () => void 0);
+    return job;
+  }
+  async close() {
+    if (this.closed) return;
+    this.closed = true;
+    const pending = this.recognizerPromise;
+    if (pending) await pending.catch(() => void 0);
+    if (this.recognizer) await this.recognizer.close();
+    this.recognizer = void 0;
+  }
+  startPreparation(options) {
+    this.preparing = true;
+    this.prepareStartedAt = Date.now();
+    const preparation = options?.downloadSource === void 0 ? this.model.prepare() : this.model.prepare({ downloadSource: options.downloadSource });
+    void preparation.catch(() => void 0).finally(() => {
+      this.preparing = false;
+    });
+  }
+  preparationSnapshot() {
+    const model = this.model.snapshot();
+    if (this.preparing && (model.state === "unprepared" || model.state === "ready")) {
+      return { phase: "checking", startedAt: this.prepareStartedAt, step: "check" };
+    }
+    if (model.state !== this.phase) {
+      this.phase = model.state;
+      this.phaseStartedAt = Date.now();
+    }
+    switch (model.state) {
+      case "checking":
+        return { phase: "checking", startedAt: this.phaseStartedAt, step: "verify" };
+      case "downloading":
+        return model.progress ? {
+          phase: "downloading",
+          resource: model.progress.filename,
+          completedBytes: model.progress.downloadedBytes,
+          totalBytes: model.progress.totalBytes,
+          step: "model"
+        } : { phase: "downloading", resource: "model", completedBytes: 0, step: "model" };
+      case "loading":
+        return { phase: "loading", startedAt: this.phaseStartedAt, step: "load" };
+      case "ready":
+        return { phase: "ready" };
+      case "failed":
+        return { phase: "failed", message: model.error?.message ?? "model preparation failed" };
+      case "cancelled":
+        return { phase: "cancelled" };
+      case "unprepared":
+      default:
+        return { phase: "unprepared" };
+    }
+  }
+  async perform(input2, signal) {
+    if (this.closed) throw new Error("TinyASR provider is closed");
+    signal.throwIfAborted();
+    if (this.model.snapshot().state !== "ready") {
+      this.preparing = true;
+      this.prepareStartedAt = Date.now();
+      try {
+        await this.model.prepare();
+      } finally {
+        this.preparing = false;
+      }
+      if (this.model.snapshot().state !== "ready") throw new Error("TinyASR model is not prepared");
+    }
+    if (!SUPPORTED_LANGUAGES.includes(input2.language)) {
+      throw new Error(`unsupported language: ${input2.language}`);
+    }
+    const { samples } = decodeWav(input2.audio);
+    if (samples.length > MAX_AUDIO_SAMPLES3) throw new Error("audio is longer than 120 seconds");
+    signal.throwIfAborted();
+    const recognizer = await this.ensureRecognizer();
+    signal.throwIfAborted();
+    const startedAt = performance.now();
+    const language = input2.language === "auto" ? "ru" : input2.language;
+    let text;
+    try {
+      text = await recognizer.transcribe(input2.audio, signal, language);
+    } catch (error62) {
+      if (signal.aborted || isAbort2(error62)) throw error62;
+      throw error62;
+    }
+    signal.throwIfAborted();
+    const inferenceSeconds = (performance.now() - startedAt) / 1e3;
+    return {
+      text,
+      audioSeconds: samples.length / 16e3,
+      inferenceSeconds
+    };
+  }
+  async ensureRecognizer() {
+    if (this.recognizer) return this.recognizer;
+    if (!this.recognizerPromise) {
+      this.recognizerPromise = this.createRecognizer({
+        wasm: this.wasmPath,
+        model: this.model.pathOf("en-ru-uk.tzf.gz"),
+        vad: this.model.pathOf("silero_vad.onnx.gz"),
+        para: this.model.pathOf("tinypar.tpar.gz")
+      }, { threads: this.threads }).then(
+        (recognizer) => {
+          this.recognizer = recognizer;
+          return recognizer;
+        },
+        (error62) => {
+          this.recognizerPromise = void 0;
+          throw error62;
+        }
+      );
+    }
+    return await this.recognizerPromise;
+  }
+};
+
+// src/tinyasr-assets.ts
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+var TINYASR_REVISION = "ded454fb883c967cbb970a866170ada4b7f85fc9";
+function urls2(path) {
+  const hf = `TelegramMessenger/TinyASR/resolve/main/models/${path}`;
+  return {
+    "https://huggingface.co": `https://huggingface.co/${hf}`,
+    "https://hf-mirror.com": `https://hf-mirror.com/${hf}`,
+    "https://raw.githubusercontent.com": `https://raw.githubusercontent.com/dkaraush/tinyasr/${TINYASR_REVISION}/models/${path}`
+  };
+}
+var TINYASR_ASSETS = [
+  {
+    filename: "en-ru-uk.tzf.gz",
+    bytes: 33400935,
+    sha256: "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
+    urls: urls2("en-ru-uk.tzf.gz")
+  },
+  {
+    filename: "silero_vad.onnx.gz",
+    bytes: 1936861,
+    sha256: "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+    urls: urls2("silero_vad.onnx.gz")
+  },
+  {
+    filename: "tinypar.tpar.gz",
+    bytes: 714826,
+    sha256: "cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50",
+    urls: urls2("tinypar.tpar.gz")
+  }
+];
+var TINYASR_WASM_PATH = fileURLToPath2(
+  new URL("../assets/tinyasr/tinyasr.wasm", import.meta.url)
+);
+
+// ../../node_modules/.pnpm/@deepseek-ai+cordis@4.3.0_@deepseek-ai+cordis-plugin-include@1.1.0_@deepseek-ai+cordis-plugin-loader@1.3.0/node_modules/@deepseek-ai/cordis/lib/index.js
 var DisposableList = class {
   sn = 0;
   map = /* @__PURE__ */ new Map();
@@ -1698,7 +2120,8 @@ function createTraceable(ctx, value, tracker) {
       if (prop === symbols.caller) return defSite;
       if (prop === tracker.property) return useSite;
       if (typeof prop === "symbol") return Reflect.get(target, prop, receiver);
-      if (tracker.associate && useSite.reflect.props[`${tracker.associate}.${prop}`]) return Reflect.get(ctx, `${tracker.associate}.${prop}`, withProp(ctx, symbols.receiver, receiver));
+      const associated = tracker.associate && normalizeServiceName(`${tracker.associate}:${prop}`);
+      if (associated && useSite.reflect.props[associated]) return Reflect.get(ctx, associated, withProp(ctx, symbols.receiver, receiver));
       let shadow, innerValue;
       const desc = getPropertyDescriptor(target, prop);
       if (desc && "value" in desc) innerValue = desc.value;
@@ -1718,7 +2141,8 @@ function createTraceable(ctx, value, tracker) {
       if (prop === symbols.caller) return false;
       if (prop === tracker.property) return false;
       if (typeof prop === "symbol") return Reflect.set(target, prop, value2, receiver);
-      if (tracker.associate && useSite.reflect.props[`${tracker.associate}.${prop}`]) return Reflect.set(ctx, `${tracker.associate}.${prop}`, value2, withProp(ctx, symbols.receiver, receiver));
+      const associated = tracker.associate && normalizeServiceName(`${tracker.associate}:${prop}`);
+      if (associated && useSite.reflect.props[associated]) return Reflect.set(ctx, associated, value2, withProp(ctx, symbols.receiver, receiver));
       const shadow = createShadow(useSite, target, tracker.property, receiver);
       return Reflect.set(target, prop, value2, shadow);
     },
@@ -1777,6 +2201,9 @@ function composeError(callback, getOuterStack = buildOuterStack()) {
 function buildOuterStack(offset = 0) {
   const outerError = /* @__PURE__ */ new Error();
   return () => outerError.stack.split("\n").slice(3 + offset);
+}
+function normalizeServiceName(name2) {
+  return name2.includes(".") ? name2.replaceAll(".", ":") : name2;
 }
 var kValidationError2 = /* @__PURE__ */ Symbol.for("ValidationError");
 var ValidationError2 = class ValidationError3 extends TypeError {
@@ -1891,6 +2318,7 @@ var Fiber = class {
   _disposables = new DisposableList();
   context;
   _error;
+  _execution;
   _revision = 0;
   _configRevision = 0;
   _effectiveConfig;
@@ -1994,6 +2422,33 @@ var Fiber = class {
   assertActive() {
     if (this.uid !== null) return;
     throw new CordisError("INACTIVE_EFFECT");
+  }
+  get _isRunning() {
+    return this.uid !== null && (this.state === 1 || this.state === 2);
+  }
+  /**
+  * Abort signal for this fiber, aborted when the fiber starts unloading.
+  */
+  get signal() {
+    const fiber = this.ctx.fiber;
+    if (!fiber._isRunning) return AbortSignal.abort();
+    const execution = fiber._execution ??= { tasks: /* @__PURE__ */ new Set() };
+    return (execution.controller ??= new AbortController()).signal;
+  }
+  /**
+  * Run `callback` as an active task on this fiber, delaying effect disposal during unloading until the task settles.
+  *
+  * @param callback — the task body, invoked immediately.
+  * @returns a promise for the task's result.
+  * @throws {CordisError} `INACTIVE_EFFECT` when the fiber is not running.
+  */
+  task(callback) {
+    const fiber = this.ctx.fiber;
+    if (!fiber._isRunning) throw new CordisError("INACTIVE_EFFECT");
+    const execution = fiber._execution ??= { tasks: /* @__PURE__ */ new Set() };
+    const promise2 = Promise.resolve(callback()).finally(() => execution.tasks.delete(promise2));
+    execution.tasks.add(promise2);
+    return promise2;
   }
   _execute(runner) {
     const oldEpoch = runner.epoch;
@@ -2261,8 +2716,13 @@ var Fiber = class {
     });
   }
   async _unload() {
+    if (this._execution) await Promise.resolve();
+    const execution = this._execution;
+    this._execution = void 0;
+    execution?.controller?.abort();
     while ([...this.provisions].some((impl) => impl.dependents.size)) await new Promise((resolve4) => this._release = resolve4);
     this._release = void 0;
+    if (execution) await Promise.allSettled(execution.tasks);
     await Promise.all(this._disposables.clear().map(async (dispose) => {
       try {
         await composeError(async (info) => {
@@ -2552,11 +3012,10 @@ var EventsService = class {
   *
   * @param name — the event name to listen for.
   * @param listener — called with the dispatch arguments.
-  * @param options — listener options; a boolean is shorthand for `prepend`.
+  * @param options — listener options.
   * @returns a disposer removing the listener; `true` if it was still registered.
   */
-  on(name2, listener, options) {
-    if (typeof options !== "object") options = { prepend: options };
+  on(name2, listener, options = {}) {
     this.ctx.fiber.assertActive();
     listener = this.ctx.reflect.bind(listener);
     const result = this.bail(this.ctx, "internal/listener", name2, listener, options);
@@ -2569,7 +3028,7 @@ var EventsService = class {
   *
   * @param name — the event name to listen for.
   * @param listener — called at most once with the dispatch arguments.
-  * @param options — listener options; a boolean is shorthand for `prepend`.
+  * @param options — listener options.
   * @returns a disposer removing the listener; `true` if it was still registered.
   */
   once(name2, listener, options) {
@@ -2596,7 +3055,29 @@ var RESERVED_WORDS = ["prototype", "then"];
 function isSpecialProperty(prop) {
   return typeof prop === "symbol" || RESERVED_WORDS.includes(prop) || parseInt(prop).toString() === prop || prop.startsWith("_");
 }
+var NamespaceHandler = class {
+  ctx;
+  prefix;
+  constructor(ctx, prefix) {
+    this.ctx = ctx;
+    this.prefix = prefix;
+  }
+  get(target, prop) {
+    if (prop === symbols.original) return target;
+    if (isSpecialProperty(prop)) return Reflect.get(target, prop);
+    return Reflect.get(this.ctx, this.prefix + prop);
+  }
+  set(target, prop, value) {
+    if (isSpecialProperty(prop)) return false;
+    return Reflect.set(this.ctx, this.prefix + prop, value);
+  }
+  has(target, prop) {
+    if (isSpecialProperty(prop)) return Reflect.has(target, prop);
+    return Reflect.has(this.ctx, this.prefix + prop);
+  }
+};
 function locate(ctx, name2) {
+  name2 = normalizeServiceName(name2);
   const key = ctx[symbols.isolate][name2];
   let table = ctx[symbols.isolate];
   let fiber = ctx.fiber;
@@ -2624,17 +3105,18 @@ var ReflectService = class {
     get: (target, prop, ctx) => {
       if (isSpecialProperty(prop)) return Reflect.get(target, prop, ctx);
       if (Reflect.has(target, prop)) return getTraceable(ctx, Reflect.get(target, prop, ctx));
-      const error62 = createAccessError(`cannot get property "${prop}" without inject`);
+      const name2 = normalizeServiceName(prop);
+      const error62 = createAccessError(`cannot get property "${name2}" without inject`);
       try {
-        const def = target.reflect.props[prop];
+        const def = target.reflect.props[name2];
         if (def?.type === "accessor") return def.get.call(ctx, ctx[symbols.receiver], error62);
         const defSite = ctx[symbols.shadow] ?? ctx;
-        if (!defSite.fiber.runtime) return ctx.reflect.get(prop, false);
-        return ctx.events.waterfall("internal/get", ctx, prop, error62, () => {
-          const result = locate(defSite, prop);
+        if (!defSite.fiber.runtime) return ctx.reflect.get(name2, false);
+        return ctx.events.waterfall("internal/get", ctx, name2, error62, () => {
+          const result = locate(defSite, name2);
           if (!result) throw error62;
           if (result.impl) return getTraceable(ctx, result.impl.value);
-          error62.message = `cannot get required service "${prop}" in inactive context`;
+          error62.message = `cannot get required service "${name2}" in inactive context`;
           throw error62;
         });
       } catch (e) {
@@ -2643,8 +3125,9 @@ var ReflectService = class {
     },
     set: (target, prop, value, ctx) => {
       if (isSpecialProperty(prop)) return Reflect.set(target, prop, value, ctx);
-      const error62 = createAccessError(`cannot set property "${prop}" without provide`);
-      const def = target.reflect.props[prop];
+      const name2 = normalizeServiceName(prop);
+      const error62 = createAccessError(`cannot set property "${name2}" without provide`);
+      const def = target.reflect.props[name2];
       if (!def) {
         if (!ctx.fiber.runtime) return Reflect.set(target, prop, value, ctx);
         throw enhanceAccessError(error62);
@@ -2654,8 +3137,8 @@ var ReflectService = class {
           if (!def.set) return false;
           return def.set.call(ctx, value, ctx[symbols.receiver], error62);
         }
-        return ctx.events.waterfall("internal/set", ctx, prop, value, error62, () => {
-          return ctx.reflect.set(prop, value, error62);
+        return ctx.events.waterfall("internal/set", ctx, name2, value, error62, () => {
+          return ctx.reflect.set(name2, value, error62);
         });
       } catch (e) {
         throw e === error62 ? enhanceAccessError(e) : e;
@@ -2664,7 +3147,7 @@ var ReflectService = class {
     has: (target, prop) => {
       if (isSpecialProperty(prop)) return Reflect.has(target, prop);
       if (Reflect.has(target, prop)) return true;
-      return !!target.reflect.props[prop];
+      return !!target.reflect.props[normalizeServiceName(prop)];
     }
   };
   /** Service implementations, keyed by isolation label. */
@@ -2709,6 +3192,7 @@ var ReflectService = class {
     return getTraceable(this.ctx, this._getImpl(name2, strict)?.value);
   }
   _getImpl(name2, strict = true) {
+    name2 = normalizeServiceName(name2);
     const key = this.ctx[symbols.isolate][name2];
     const impl = key && this.store[key];
     if (!impl) return;
@@ -2725,6 +3209,7 @@ var ReflectService = class {
   * @throws when `name` was never provided, or was provided by another fiber.
   */
   set(name2, value, error62) {
+    name2 = normalizeServiceName(name2);
     const key = this.ctx[symbols.isolate][name2];
     const impl = this.store[key];
     if (!impl) throw new Error(`cannot set property "${name2}" without provide`);
@@ -2743,6 +3228,7 @@ var ReflectService = class {
   * @returns a disposer that unregisters the service.
   */
   provide(name2, value, check2) {
+    name2 = normalizeServiceName(name2);
     return this.ctx.fiber.effect(() => {
       if (!this.props[name2]) this.props[name2] ??= { type: "service" };
       else if (this.props[name2].type !== "service") throw new Error(`property "${name2}" is already declared as ${this.props[name2].type}`);
@@ -2781,6 +3267,7 @@ var ReflectService = class {
   * @param filter — restricts notification to matching isolation scopes.
   */
   notify(names, filter = (ctx, name2) => ctx[symbols.isolate][name2] === this.ctx[symbols.isolate][name2]) {
+    names = names.map(normalizeServiceName);
     for (const runtime of this.ctx.registry.values()) for (const fiber of runtime.fibers) {
       let hasUpdate = false;
       for (const name2 of names) {
@@ -2806,6 +3293,7 @@ var ReflectService = class {
   * @returns a disposer that removes the accessor.
   */
   accessor(name2, options) {
+    name2 = normalizeServiceName(name2);
     return this.ctx.fiber.effect(() => {
       if (name2 in this.props) throw new Error(`property "${name2}" is already declared as ${this.props[name2].type}`);
       this.props[name2] = {
@@ -2814,6 +3302,19 @@ var ReflectService = class {
       };
       return () => delete this.props[name2];
     }, `ctx.accessor(${JSON.stringify(name2)})`);
+  }
+  /**
+  * Expose `name:key` as `ctx[name][key]` in the accessing context.
+  *
+  * @param name — the namespace prefix.
+  * @returns a disposer removing the namespace accessor.
+  */
+  namespace(name2) {
+    const target = Object.freeze(/* @__PURE__ */ Object.create(null));
+    const prefix = name2 + ":";
+    return this.accessor(name2, { get() {
+      return new Proxy(target, new NamespaceHandler(this, prefix));
+    } });
   }
   /**
   * Expose selected members of a service directly on `ctx`.
@@ -2907,6 +3408,7 @@ var Service = class Service2 {
   constructor(ctx, name2) {
     this.ctx = ctx;
     name2 ??= this.constructor["provide"];
+    if (typeof name2 === "string") name2 = normalizeServiceName(name2);
     let self = this;
     const tracker = {
       associate: name2,
@@ -3234,11 +3736,11 @@ function Inject(name2, config2) {
 (function(Inject2) {
   function resolve4(inject2, result = /* @__PURE__ */ Object.create(null)) {
     if (!inject2) return result;
-    if (Array.isArray(inject2)) for (const name2 of inject2) result[name2] = null;
+    if (Array.isArray(inject2)) for (const name2 of inject2) result[normalizeServiceName(name2)] = null;
     else if (Reflect.has(inject2, symbols.checkProto)) {
       Object.assign(result, resolve4(Object.getPrototypeOf(inject2)));
-      for (const name2 of Object.keys(inject2)) result[name2] = inject2[name2] ?? null;
-    } else for (const name2 of Object.keys(inject2)) result[name2] = inject2[name2] ?? null;
+      for (const name2 of Object.keys(inject2)) result[normalizeServiceName(name2)] = inject2[name2] ?? null;
+    } else for (const name2 of Object.keys(inject2)) result[normalizeServiceName(name2)] = inject2[name2] ?? null;
     return result;
   }
   Inject2.resolve = resolve4;
@@ -3418,6 +3920,7 @@ var Context = class Context2 {
     this.registry = new RegistryService(self);
     this.events = new EventsService(self);
     this.logger = new LoggerService(self);
+    this.reflect.namespace("std");
     this.fiber._disposables.clear();
     return self;
   }
@@ -3456,18 +3959,20 @@ var Context = class Context2 {
   * @returns a child context whose `name` service resolves in the new scope.
   */
   isolate(name2, label) {
+    name2 = normalizeServiceName(name2);
     const shadow = Object.create(this[symbols.isolate]);
     shadow[name2] = label ?? Symbol(name2);
     return this.extend({ [symbols.isolate]: shadow });
   }
   intercept(name2, config2) {
+    name2 = normalizeServiceName(name2);
     const intercept = Object.create(this[symbols.intercept]);
     intercept[name2] = config2;
     return this.extend({ [symbols.intercept]: intercept });
   }
 };
 
-// ../../node_modules/.pnpm/@deepseek-ai+dsh-util-values@0.2.3-alpha.4_@deepseek-ai+cordis@4.2.0-alpha.3/node_modules/@deepseek-ai/dsh-util-values/lib/index.js
+// ../../node_modules/.pnpm/@deepseek-ai+dsh-util-values@0.4.0-rc.2_@deepseek-ai+cordis@4.3.0/node_modules/@deepseek-ai/dsh-util-values/lib/index.js
 var SIMPLE_ESCAPES = {
   '"': '"',
   "\\": "\\",
@@ -4089,7 +4594,7 @@ function assertNever(value, context) {
   throw new Error(`unreachable variant${context ? ` in ${context}` : ""}: ${rendered}`);
 }
 
-// ../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.2.3-alpha.4_@deepseek-ai+cordis@4.2.0-alpha.3_@deeps_5d4ee3c030944b2c94628f6c418d6feb/node_modules/@deepseek-ai/dsh-typert-protocol/lib/index.js
+// ../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.4.0-rc.2_@deepseek-ai+cordis@4.3.0_@deepseek-ai+dsh-_e82d283414ace24ea3a4520dca6807c8/node_modules/@deepseek-ai/dsh-typert-protocol/lib/index.js
 var TYPERT_REMOTE_SEGMENT_PATTERN = /^[A-Za-z0-9_$.-]+$/;
 function isTypertRemoteSegment(value) {
   return value !== "." && value !== ".." && TYPERT_REMOTE_SEGMENT_PATTERN.test(value);
@@ -4218,7 +4723,7 @@ function validateName(subject, value) {
 // src/glossary-store.ts
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { access, copyFile, mkdir as mkdir2, open as open3, readFile as readFile2, rename as rename2, rm as rm2 } from "node:fs/promises";
+import { access, copyFile, mkdir as mkdir2, open as open3, readFile as readFile3, rename as rename2, rm as rm2 } from "node:fs/promises";
 import { isAbsolute, join as join2, resolve as resolve3 } from "node:path";
 
 // ../../node_modules/.pnpm/zod@4.6.6/node_modules/zod/v4/classic/external.js
@@ -24177,7 +24682,7 @@ var GlossaryStore = class {
   async read() {
     let text;
     try {
-      text = await readFile2(this.file, "utf8");
+      text = await readFile3(this.file, "utf8");
     } catch (error62) {
       if (isMissing2(error62)) return seedGlossaryDocument();
       throw error62;
@@ -24229,7 +24734,7 @@ var GlossaryStore = class {
       }
       let text;
       try {
-        text = await readFile2(this.backup, "utf8");
+        text = await readFile3(this.backup, "utf8");
       } catch (error62) {
         if (isMissing2(error62)) throw new GlossaryCorruptError(this.file);
         throw error62;
@@ -24334,13 +24839,16 @@ function applyGlossaryRemote(ctx, config2) {
 var Config = Schema.object({
   dataRoot: Schema.string().min(1).required(),
   glossaryRoot: Schema.string().min(1).required(),
-  threads: Schema.natural().min(1).max(32).default(4)
+  threads: Schema.natural().min(1).max(32).default(4),
+  tinyasrRoot: Schema.string()
 });
 var name = "smart-dictation";
 var inject = ["speechToText"];
 function apply(ctx, config2) {
   if (!isAbsolute2(config2.dataRoot)) throw new Error(`Smart Dictation data root must be absolute: ${config2.dataRoot}`);
   if (!isAbsolute2(config2.glossaryRoot)) throw new Error(`Smart Dictation glossary root must be absolute: ${config2.glossaryRoot}`);
+  const tinyasrRoot = config2.tinyasrRoot ?? join3(dirname(config2.dataRoot), "tinyasr");
+  if (!isAbsolute2(tinyasrRoot)) throw new Error(`Smart Dictation TinyASR root must be absolute: ${tinyasrRoot}`);
   const model = new ModelManager({
     root: config2.dataRoot,
     assets: GIGAAM_ASSETS,
@@ -24351,11 +24859,24 @@ function apply(ctx, config2) {
     preprocessorPath: GIGAAM_PREPROCESSOR_PATH,
     threads: config2.threads
   });
+  const tinyasrModel = new ModelManager({
+    root: tinyasrRoot,
+    assets: TINYASR_ASSETS,
+    defaultSource: "https://huggingface.co"
+  });
+  const tinyasrProvider = new TinyAsrProvider({
+    model: tinyasrModel,
+    wasmPath: TINYASR_WASM_PATH,
+    threads: config2.threads
+  });
   applyGlossaryRemote(ctx, { glossaryRoot: config2.glossaryRoot });
   ctx.effect(() => {
-    const unregister = ctx.speechToText.register(provider);
+    const unregisterGiga = ctx.speechToText.register(provider);
+    const unregisterTiny = ctx.speechToText.register(tinyasrProvider);
     return async () => {
-      await unregister();
+      await unregisterTiny();
+      await unregisterGiga();
+      await tinyasrProvider.close();
       await provider.close();
     };
   });
@@ -24374,6 +24895,11 @@ export {
   GlossaryValidationError,
   ModelManager,
   ModelPreparationError,
+  TINYASR_ASSETS,
+  TINYASR_REVISION,
+  TINYASR_WASM_PATH,
+  TinyAsrProvider,
+  TinyAsrRecognizer,
   apply,
   applyGlossaryRemote,
   decodeWav,

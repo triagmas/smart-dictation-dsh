@@ -10,6 +10,7 @@ export interface VoiceInputActions {
   transcribe: SpeechTranscriber
   glossary?: () => readonly GlossaryEntry[]
   glossarySource?: () => string
+  selection?: () => { providerId?: string; language?: string }
 }
 
 export type UseInput = (selector: (state: DraftStateLike) => DraftStateLike) => DraftStateLike
@@ -175,7 +176,7 @@ function VoiceInputWithInput(props: VoiceInputProps & { useInput: UseInput }) {
 
 /** Toolbar activity: record, stop, retry; insertion is always explicit. */
 function VoiceInputBody({
-  sessionId, inputActions, locked, createRecording, transcribe, glossary, glossarySource, input, learning
+  sessionId, inputActions, locked, createRecording, transcribe, glossary, glossarySource, selection, input, learning
 }: VoiceInputProps) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [message, setMessage] = useState('')
@@ -300,7 +301,8 @@ function VoiceInputBody({
       insert: inputActions,
       transcribe,
       ...glossary === undefined ? {} : { glossary },
-      ...glossarySource === undefined ? {} : { glossarySource }
+      ...glossarySource === undefined ? {} : { glossarySource },
+      ...selection === undefined ? {} : { selection }
     })
     dictation.begin()
     revision.current = dictation.spanRevision
@@ -333,7 +335,7 @@ function VoiceInputBody({
         setPhase('failed')
       }
     }
-  }, [locked, phase, inputActions, transcribe, glossary, glossarySource, createRecording, finish])
+  }, [locked, phase, inputActions, transcribe, glossary, glossarySource, selection, createRecording, finish])
 
   const retry = () => {
     const outcome = controller.current?.retry()

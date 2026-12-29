@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Smart Dictation",
-    "description": "Local Russian dictation with English technical terms and a durable personal glossary.",
+    "description": "Local Russian and English dictation with a personal glossary; GigaAM and TinyASR.",
     "detail": "docs/DETAIL.md"
   }
 }

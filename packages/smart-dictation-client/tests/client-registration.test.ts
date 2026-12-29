@@ -22,7 +22,16 @@ function setup() {
       $mount: vi.fn(async () => vi.fn()),
       speech: {
         transcribe: vi.fn(),
-        prepare: vi.fn()
+        prepare: vi.fn(),
+        catalog: vi.fn(async () => ({
+          ok: true,
+          value: {
+            providers: [
+              { id: 'gigaam-local', name: 'GigaAM v3 E2E CTC (INT8, local)', languages: ['ru', 'auto'], preparation: { phase: 'ready' } },
+              { id: 'tinyasr-local', name: 'TinyASR (Telegram, RU/EN, local)', languages: ['ru', 'en', 'auto'], preparation: { phase: 'unprepared' } }
+            ]
+          }
+        }))
       },
       glossary: {
         read: vi.fn(async () => ({ ok: true, value: { version: 1, revision: 0, entries: [{
@@ -60,7 +69,7 @@ describe('client registration', () => {
   it('adds a Smart Dictation page to Settings', async () => {
     const { context, registrations, injected, services } = setup()
     const dispose = await apply(context as never)
-    expect(services).toEqual(['remote.speech', 'remote.glossary'])
+    expect(services).toEqual(['remote:speech', 'remote:glossary'])
     expect(injected).toContain('settings.section')
     expect(registrations).toContainEqual(expect.objectContaining({
       name: 'settings.section',

@@ -29,6 +29,22 @@ describe('DictationController', () => {
     expect(transcribe).toHaveBeenCalledWith({ audioBase64: 'AQID', language: 'ru' }, undefined)
   })
 
+  it('sends the selected provider and language with the recording', async () => {
+    const { insert } = actions()
+    const transcribe = vi.fn(async () => ({ ok: true as const, value: { text: 'hello' } }))
+    const subject = new DictationController({
+      insert,
+      transcribe: transcribe as SpeechTranscriber,
+      selection: () => ({ providerId: 'tinyasr-local', language: 'en' })
+    })
+    subject.begin()
+    await expect(subject.insert(wav)).resolves.toMatchObject({ status: 'inserted', text: 'hello' })
+    expect(transcribe).toHaveBeenCalledWith(
+      { audioBase64: 'AQID', language: 'en', providerId: 'tinyasr-local' },
+      undefined
+    )
+  })
+
   it('keeps text pending when the draft conflicts, then retries into a fresh span', async () => {
     const { calls, insert } = actions(false)
     const subject = new DictationController({

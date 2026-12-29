@@ -20440,7 +20440,7 @@ var init_zod = __esm({
   }
 });
 
-// ../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.2.3-alpha.4_@deepseek-ai+cordis@4.2.0-alpha.3_@deeps_5d4ee3c030944b2c94628f6c418d6feb/node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js
+// ../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.4.0-rc.2_@deepseek-ai+cordis@4.3.0_@deepseek-ai+dsh-_e82d283414ace24ea3a4520dca6807c8/node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js
 function createTypertRemoteInfo(spec, zod) {
   return new RemoteInfo(spec, zod);
 }
@@ -20449,7 +20449,7 @@ function optional2(parameter) {
 }
 var RemoteInfo, NamedInput, ResultValue;
 var init_remote_info = __esm({
-  "../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.2.3-alpha.4_@deepseek-ai+cordis@4.2.0-alpha.3_@deeps_5d4ee3c030944b2c94628f6c418d6feb/node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js"() {
+  "../../node_modules/.pnpm/@deepseek-ai+dsh-typert-protocol@0.4.0-rc.2_@deepseek-ai+cordis@4.3.0_@deepseek-ai+dsh-_e82d283414ace24ea3a4520dca6807c8/node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js"() {
     RemoteInfo = class {
       constructor(spec, zod) {
         __publicField(this, "spec");
@@ -20593,7 +20593,7 @@ var init_remote_info = __esm({
   }
 });
 
-// ../../node_modules/.pnpm/@deepseek-ai+dsh-experimental-api-speech-to-text@0.2.3-alpha.4_@deepseek-ai+cordis@4.2._13a47ae2cdbc82e91187e2db7aeec534/node_modules/@deepseek-ai/dsh-experimental-api-speech-to-text/lib/typert.remote-client.js
+// ../../node_modules/.pnpm/@deepseek-ai+dsh-experimental-api-speech-to-text@0.4.0-rc.2_@deepseek-ai+cordis@4.3.0_@_56222dab309038f3679e47b15c9bf115/node_modules/@deepseek-ai/dsh-experimental-api-speech-to-text/lib/typert.remote-client.js
 var typert_remote_client_exports = {};
 __export(typert_remote_client_exports, {
   TYPERT_REMOTE: () => TYPERT_REMOTE,
@@ -20601,7 +20601,7 @@ __export(typert_remote_client_exports, {
 });
 var _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_catalog_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_catalog_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_follow_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_follow_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_1$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_1$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_parameter_0$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_parameter_0$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_result$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_result$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0_strict$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0_strict$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0_strict$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_configure_parameter_0_strict$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0_strict$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_0_strict$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_1_strict$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_prepare_parameter_1_strict$schema, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_parameter_0_strict$schema$value, _deepseek_ai_dsh_experimental_api_speech_to_text_speech_transcribe_parameter_0_strict$schema, TYPERT_REMOTE, typert_remote_client_default;
 var init_typert_remote_client = __esm({
-  "../../node_modules/.pnpm/@deepseek-ai+dsh-experimental-api-speech-to-text@0.2.3-alpha.4_@deepseek-ai+cordis@4.2._13a47ae2cdbc82e91187e2db7aeec534/node_modules/@deepseek-ai/dsh-experimental-api-speech-to-text/lib/typert.remote-client.js"() {
+  "../../node_modules/.pnpm/@deepseek-ai+dsh-experimental-api-speech-to-text@0.4.0-rc.2_@deepseek-ai+cordis@4.3.0_@_56222dab309038f3679e47b15c9bf115/node_modules/@deepseek-ai/dsh-experimental-api-speech-to-text/lib/typert.remote-client.js"() {
     init_zod();
     init_remote_info();
     _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0$schema = () => _deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0$schema$value ?? (_deepseek_ai_dsh_experimental_api_speech_to_text_speech_cancelPreparation_parameter_0$schema$value = external_exports.string());
@@ -41227,9 +41227,9 @@ function extractLearningCandidates(input3) {
     const knownVariants = variantsByCanonical.get(final.value.toLocaleLowerCase("ru-RU"));
     if (knownVariants?.has(source.value.toLocaleLowerCase("ru-RU"))) continue;
     const key = `${final.value.toLocaleLowerCase("ru-RU")}\0${source.value.toLocaleLowerCase("ru-RU")}`;
-    const current = candidates.get(key);
-    if (current) {
-      current.occurrences += 1;
+    const current2 = candidates.get(key);
+    if (current2) {
+      current2.occurrences += 1;
       continue;
     }
     const distance = levenshtein2(source.value.toLocaleLowerCase("ru-RU"), final.value.toLocaleLowerCase("ru-RU"));
@@ -41251,6 +41251,7 @@ var DictationController = class {
     __publicField(this, "transcribeSpeech");
     __publicField(this, "glossaryEntries");
     __publicField(this, "source");
+    __publicField(this, "selected");
     __publicField(this, "span");
     __publicField(this, "hasSpan", false);
     __publicField(this, "pendingText", "");
@@ -41260,6 +41261,7 @@ var DictationController = class {
     this.transcribeSpeech = options.transcribe;
     this.glossaryEntries = options.glossary ?? (() => []);
     this.source = options.glossarySource ?? (() => "empty");
+    this.selected = options.selection ?? (() => ({}));
   }
   get pending() {
     return this.pendingText;
@@ -41285,7 +41287,12 @@ var DictationController = class {
   async insert(wav, signal) {
     if (this.cancelled) return { status: "cancelled" };
     if (!this.hasSpan) this.begin();
-    const result = await this.transcribeSpeech({ audioBase64: base64Wav(wav), language: "ru" }, signal);
+    const selection = this.selected();
+    const result = await this.transcribeSpeech({
+      audioBase64: base64Wav(wav),
+      language: selection.language ?? "ru",
+      ...selection.providerId === void 0 ? {} : { providerId: selection.providerId }
+    }, signal);
     if (this.cancelled) return { status: "cancelled" };
     if (!result.ok) return { status: "failed", message: result.error.message };
     const processed = processTranscript(result.value.text, this.glossaryEntries());
@@ -41555,6 +41562,7 @@ function VoiceInputBody({
   transcribe,
   glossary,
   glossarySource,
+  selection,
   input: input3,
   learning
 }) {
@@ -41672,7 +41680,8 @@ function VoiceInputBody({
       insert: inputActions,
       transcribe,
       ...glossary === void 0 ? {} : { glossary },
-      ...glossarySource === void 0 ? {} : { glossarySource }
+      ...glossarySource === void 0 ? {} : { glossarySource },
+      ...selection === void 0 ? {} : { selection }
     });
     dictation.begin();
     revision.current = dictation.spanRevision;
@@ -41705,7 +41714,7 @@ function VoiceInputBody({
         setPhase("failed");
       }
     }
-  }, [locked, phase, inputActions, transcribe, glossary, glossarySource, createRecording, finish]);
+  }, [locked, phase, inputActions, transcribe, glossary, glossarySource, selection, createRecording, finish]);
   const retry = () => {
     const outcome = controller.current?.retry();
     if (outcome?.status === "inserted") {
@@ -41803,9 +41812,10 @@ function useSettingsStyle() {
     document.head.appendChild(style);
   }, []);
 }
-function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }) {
+function Settings({ glossary, reloadGlossary, speechModels, prepareModel, speechSelection, setSpeechSelection: setSpeechSelection2 }) {
   const [snapshot, setSnapshot] = (0, import_react3.useState)(glossary.current);
-  const [model, setModel] = (0, import_react3.useState)();
+  const [models, setModels] = (0, import_react3.useState)();
+  const [selection, setSelection] = (0, import_react3.useState)(() => speechSelection?.() ?? { providerId: "gigaam-local", language: "ru" });
   const [query, setQuery] = (0, import_react3.useState)("");
   const [busy, setBusy] = (0, import_react3.useState)(false);
   const [modelBusy, setModelBusy] = (0, import_react3.useState)(false);
@@ -41824,16 +41834,38 @@ function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }) {
     return glossary.subscribe(() => setSnapshot(glossary.current));
   }, [glossary]);
   (0, import_react3.useEffect)(() => {
-    if (!modelStatus) return;
+    if (!speechModels) return;
     let alive = true;
-    void modelStatus().then((next) => {
-      if (alive) setModel(next);
+    void speechModels().then((next) => {
+      if (!alive) return;
+      setModels(next);
+      const synced = speechSelection?.();
+      if (synced && alive) setSelection(synced);
     }).catch(() => {
     });
     return () => {
       alive = false;
     };
-  }, [modelStatus]);
+  }, [speechModels, speechSelection]);
+  const selectedModel = models?.find((item) => item.id === selection.providerId) ?? models?.[0];
+  const model = selectedModel?.preparation;
+  const languages = selectedModel?.languages ?? ["ru"];
+  const activeSelection = selectedModel === void 0 ? selection : {
+    providerId: selectedModel.id,
+    language: selectedModel.languages.includes(selection.language) ? selection.language : selectedModel.languages[0] ?? selection.language
+  };
+  const selectProvider = (providerId) => {
+    const next = models?.find((item) => item.id === providerId);
+    const language = next?.languages.includes(activeSelection.language) ? activeSelection.language : next?.languages[0] ?? activeSelection.language;
+    const value = { providerId, language };
+    setSelection(value);
+    setSpeechSelection2?.(value);
+  };
+  const selectLanguage = (language) => {
+    const value = { ...activeSelection, language };
+    setSelection(value);
+    setSpeechSelection2?.(value);
+  };
   const entries = snapshot.document.entries;
   const filtered = (0, import_react3.useMemo)(() => {
     const needle = query.trim().toLocaleLowerCase("ru");
@@ -41845,16 +41877,17 @@ function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }) {
   const phase = phaseView(model);
   const preparing = modelBusy || model !== void 0 && ["checking", "downloading", "loading", "waking", "cancelling"].includes(model.phase);
   const writable = snapshot.writable && snapshot.origin === "host";
-  async function waitForModel() {
-    if (!modelStatus) return;
+  async function waitForModel(providerId) {
+    if (!speechModels) return;
     const deadline = Date.now() + 15 * 60 * 1e3;
     while (Date.now() < deadline) {
-      const next = await modelStatus();
-      if (next) {
-        setModel(next);
-        if (next.phase === "ready") return;
-        if (next.phase === "failed") throw new Error(next.message ?? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u0438\u0442\u044C \u043C\u043E\u0434\u0435\u043B\u044C.");
-        if (next.phase === "cancelled") throw new Error("\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u043C\u043E\u0434\u0435\u043B\u0438 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430.");
+      const next = await speechModels();
+      setModels(next);
+      const state = next.find((item) => item.id === providerId)?.preparation;
+      if (state) {
+        if (state.phase === "ready") return;
+        if (state.phase === "failed") throw new Error(state.message ?? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u0438\u0442\u044C \u043C\u043E\u0434\u0435\u043B\u044C.");
+        if (state.phase === "cancelled") throw new Error("\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u043C\u043E\u0434\u0435\u043B\u0438 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430.");
       }
       await new Promise((resolve) => setTimeout(resolve, 800));
     }
@@ -41862,11 +41895,12 @@ function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }) {
   }
   const prepare = async () => {
     if (!prepareModel) return;
+    const providerId = activeSelection.providerId;
     setModelBusy(true);
     setNotice({ text: "\u0413\u043E\u0442\u043E\u0432\u043B\u044E \u043C\u043E\u0434\u0435\u043B\u044C. \u042D\u0442\u043E \u043C\u043E\u0436\u0435\u0442 \u0437\u0430\u043D\u044F\u0442\u044C \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043C\u0438\u043D\u0443\u0442.", kind: "info" });
     try {
-      await prepareModel();
-      await waitForModel();
+      await prepareModel(providerId);
+      await waitForModel(providerId);
       setNotice({ text: "\u041C\u043E\u0434\u0435\u043B\u044C \u0433\u043E\u0442\u043E\u0432\u0430 \u043A \u0440\u0430\u0431\u043E\u0442\u0435.", kind: "ok" });
     } catch (error64) {
       setNotice({ text: error64 instanceof Error ? error64.message : "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u0438\u0442\u044C \u043C\u043E\u0434\u0435\u043B\u044C.", kind: "error" });
@@ -41937,7 +41971,7 @@ function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }) {
     /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("header", { className: "sd-head", children: [
       /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h1", { className: "sd-title", id: "sd-title", children: "Smart Dictation" }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "sd-sub", children: "\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u0430\u044F \u0434\u0438\u043A\u0442\u043E\u0432\u043A\u0430 \u0434\u043B\u044F DSH: \u0440\u0443\u0441\u0441\u043A\u0430\u044F \u0440\u0435\u0447\u044C \u0441 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u043C\u0438 \u0442\u0435\u0440\u043C\u0438\u043D\u0430\u043C\u0438, \u0437\u043D\u0430\u043A\u0438 \u043F\u0440\u0435\u043F\u0438\u043D\u0430\u043D\u0438\u044F \u0438 \u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u043B\u043E\u0432\u0430\u0440\u044C. \u0410\u0443\u0434\u0438\u043E \u0438 \u043C\u043E\u0434\u0435\u043B\u044C \u043D\u0435 \u043F\u043E\u043A\u0438\u0434\u0430\u044E\u0442 \u044D\u0442\u0443 \u043C\u0430\u0448\u0438\u043D\u0443." })
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "sd-sub", children: "\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u0430\u044F \u0434\u0438\u043A\u0442\u043E\u0432\u043A\u0430 \u0434\u043B\u044F DSH: \u0440\u0443\u0441\u0441\u043A\u0430\u044F \u0438 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0430\u044F \u0440\u0435\u0447\u044C, \u0437\u043D\u0430\u043A\u0438 \u043F\u0440\u0435\u043F\u0438\u043D\u0430\u043D\u0438\u044F \u0438 \u043B\u0438\u0447\u043D\u044B\u0439 \u0441\u043B\u043E\u0432\u0430\u0440\u044C. \u0410\u0443\u0434\u0438\u043E \u0438 \u043C\u043E\u0434\u0435\u043B\u044C \u043D\u0435 \u043F\u043E\u043A\u0438\u0434\u0430\u044E\u0442 \u044D\u0442\u0443 \u043C\u0430\u0448\u0438\u043D\u0443." })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "sd-badge sd-badge-ok", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-dot", "aria-hidden": "true" }),
@@ -41947,13 +41981,13 @@ function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }) {
     /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "sd-stats", children: [
       /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "sd-card sd-stat", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-stat-label", children: "\u041F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440" }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("strong", { className: "sd-stat-value", children: "GigaAM v3" }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-stat-detail", children: "INT8 \xB7 \u043E\u0444\u043B\u0430\u0439\u043D" })
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("strong", { className: "sd-stat-value", children: selectedModel?.name ?? "GigaAM v3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-stat-detail", children: "\u043E\u0444\u043B\u0430\u0439\u043D \xB7 \u0431\u0435\u0437 \u043E\u0431\u043B\u0430\u043A\u0430" })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "sd-card sd-stat", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-stat-label", children: "\u041C\u043E\u0434\u0435\u043B\u044C" }),
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("strong", { className: "sd-stat-value", children: phase.label }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-stat-detail", children: model?.phase === "downloading" ? phase.detail : "~225 \u041C\u0411 \u043D\u0430 \u0434\u0438\u0441\u043A\u0435" })
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-stat-detail", children: model?.phase === "downloading" ? phase.detail : activeSelection.providerId === "tinyasr-local" ? "~34 \u041C\u0411 + VAD" : "~225 \u041C\u0411 \u043D\u0430 \u0434\u0438\u0441\u043A\u0435" })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "sd-card sd-stat", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-stat-label", children: "\u0421\u043B\u043E\u0432\u0430\u0440\u044C" }),
@@ -41964,14 +41998,47 @@ function Settings({ glossary, reloadGlossary, modelStatus, prepareModel }) {
     /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "sd-card", "aria-labelledby": "sd-model-title", children: [
       /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "sd-card-head", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { className: "sd-card-title", id: "sd-model-title", children: "\u041C\u043E\u0434\u0435\u043B\u044C" }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "sd-card-sub", children: "\u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043D\u0430 \u044D\u0442\u043E\u043C \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0435. \u041F\u0440\u0438 \u043F\u0435\u0440\u0432\u043E\u043C \u0437\u0430\u043F\u0443\u0441\u043A\u0435 \u043C\u043E\u0434\u0435\u043B\u044C \u0441\u043A\u0430\u0447\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u043E\u0434\u0438\u043D \u0440\u0430\u0437." })
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { className: "sd-card-title", id: "sd-model-title", children: "\u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u0440\u0435\u0447\u0438" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "sd-card-sub", children: "\u0420\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043D\u0430 \u044D\u0442\u043E\u043C \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0435. \u041C\u043E\u0434\u0435\u043B\u044C \u0441\u043A\u0430\u0447\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043F\u0440\u0438 \u043F\u0435\u0440\u0432\u043E\u043C \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u0438." })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: `sd-badge sd-badge-${phase.tone}`, children: phase.label })
       ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "sd-providers", role: "radiogroup", "aria-label": "\u041C\u043E\u0434\u0435\u043B\u044C \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044F", children: [
+        (models ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: `sd-provider${activeSelection.providerId === item.id ? " sd-provider-active" : ""}`, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+            "input",
+            {
+              type: "radio",
+              name: "sd-provider",
+              value: item.id,
+              checked: activeSelection.providerId === item.id,
+              onChange: () => selectProvider(item.id)
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "sd-provider-copy", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("strong", { children: item.id === "tinyasr-local" ? "TinyASR (Telegram)" : item.id === "gigaam-local" ? "GigaAM v3" : item.name }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: item.id === "tinyasr-local" ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0439 \u0438 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439 \xB7 ~34 \u041C\u0411" : item.id === "gigaam-local" ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0439 + \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0435 \u0442\u0435\u0440\u043C\u0438\u043D\u044B \xB7 ~225 \u041C\u0411" : item.languages.join(", ") })
+          ] })
+        ] }, item.id)),
+        models === void 0 && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "sd-help", children: "\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044E \u0441\u043F\u0438\u0441\u043E\u043A \u043C\u043E\u0434\u0435\u043B\u0435\u0439\u2026" })
+      ] }),
+      languages.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "sd-languages", role: "group", "aria-label": "\u042F\u0437\u044B\u043A \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044F", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-help", children: "\u042F\u0437\u044B\u043A:" }),
+        languages.map((language) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          "button",
+          {
+            type: "button",
+            className: `sd-lang${activeSelection.language === language ? " sd-lang-active" : ""}`,
+            "aria-pressed": activeSelection.language === language,
+            onClick: () => selectLanguage(language),
+            children: language === "ru" ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0439" : language === "en" ? "English" : language
+          },
+          language
+        ))
+      ] }),
       /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "sd-model-row", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "sd-model-copy", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("code", { className: "sd-path", children: "~/.dsh/speech-to-text/gigaam-v3" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("code", { className: "sd-path", children: activeSelection.providerId === "tinyasr-local" ? "~/.dsh/speech-to-text/tinyasr" : "~/.dsh/speech-to-text/gigaam-v3" }),
           /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "sd-help", children: phase.detail }),
           model?.phase === "downloading" && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
             "div",
@@ -42122,6 +42189,16 @@ var SETTINGS_CSS = `
 .sd-button-primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}
 .sd-button-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover);border-color:var(--dsw-alias-button-primary-hover);color:var(--dsw-alias-label-primary-foreground)}
 .sd-button-small{min-height:26px;padding:3px 9px;font-size:11.5px}
+.sd-providers{display:grid;gap:8px;margin-bottom:12px}
+.sd-provider{display:flex;align-items:center;gap:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:9px 11px;cursor:pointer;min-width:0}
+.sd-provider input{margin:0;accent-color:var(--dsw-alias-brand-primary)}
+.sd-provider-active{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 7%,transparent)}
+.sd-provider-copy{display:grid;gap:1px;min-width:0}
+.sd-provider-copy strong{font-size:12.5px;font-weight:600}
+.sd-provider-copy span{color:var(--dsw-alias-label-secondary);font-size:11.5px}
+.sd-languages{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.sd-lang{appearance:none;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);border-radius:999px;padding:4px 11px;font:inherit;font-size:11.5px;font-weight:550;cursor:pointer}
+.sd-lang-active{color:var(--dsw-alias-label-primary-foreground);background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
 .sd-model-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .sd-model-copy{display:grid;gap:7px;min-width:0;flex:1 1 320px}
 .sd-path{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-family:var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11.5px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:6px;padding:2px 6px;color:var(--dsw-alias-label-secondary)}
@@ -42375,15 +42452,15 @@ var GlossaryController = class {
   async update(mutator) {
     let last;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const current = await this.store.load();
-      if (!current.writable) throw new Error("\u0421\u043B\u043E\u0432\u0430\u0440\u044C \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0447\u0442\u0435\u043D\u0438\u044F.");
+      const current2 = await this.store.load();
+      if (!current2.writable) throw new Error("\u0421\u043B\u043E\u0432\u0430\u0440\u044C \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0447\u0442\u0435\u043D\u0438\u044F.");
       const document2 = {
         version: 1,
-        revision: current.document.revision,
-        entries: [...mutator(current.document.entries)]
+        revision: current2.document.revision,
+        entries: [...mutator(current2.document.entries)]
       };
       try {
-        return await this.save(document2, current.document.revision);
+        return await this.save(document2, current2.document.revision);
       } catch (error64) {
         last = error64;
         if (!isGlossaryConflict(error64) || attempt === 1) throw error64;
@@ -42426,6 +42503,52 @@ function browserCacheStorage() {
   }
 }
 
+// src/speech-selection.ts
+var DEFAULT_SPEECH_SELECTION = {
+  providerId: "gigaam-local",
+  language: "ru"
+};
+var STORAGE_KEY = "dsh.smart-dictation.speech.v1";
+var current;
+function valid(value) {
+  if (typeof value !== "object" || value === null) return false;
+  const record3 = value;
+  return typeof record3.providerId === "string" && record3.providerId.length > 0 && typeof record3.language === "string" && record3.language.length > 0;
+}
+function stored() {
+  try {
+    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
+    if (!raw) return void 0;
+    const parsed = JSON.parse(raw);
+    return valid(parsed) ? parsed : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function getSpeechSelection() {
+  if (current) return current;
+  const saved = stored();
+  current = saved ? { ...saved } : { ...DEFAULT_SPEECH_SELECTION };
+  return current;
+}
+function setSpeechSelection(selection) {
+  current = { providerId: selection.providerId, language: selection.language };
+  try {
+    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(current));
+  } catch {
+  }
+}
+function reconcileSpeechSelection(providers) {
+  const selected = getSpeechSelection();
+  const provider = providers.find((item) => item.id === selected.providerId) ?? providers[0];
+  if (!provider) return false;
+  const offered = provider.languages.filter((language2) => language2 !== "auto");
+  const language = provider.languages.includes(selected.language) ? selected.language : offered[0] ?? "auto";
+  if (provider.id === selected.providerId && language === selected.language) return false;
+  setSpeechSelection({ providerId: provider.id, language });
+  return true;
+}
+
 // src/client.ts
 var inject = ["remote", "slots"];
 async function apply(ctx) {
@@ -42435,7 +42558,7 @@ async function apply(ctx) {
   try {
     const { TYPERT_REMOTE: glossaryRemote } = await Promise.resolve().then(() => (init_remote_client(), remote_client_exports));
     disposeGlossary = await ctx.remote.$mount(glossaryRemote);
-    const ui = ctx.inject(["remote.speech", "remote.glossary"], (scope) => registerUi(scope));
+    const ui = ctx.inject(["remote:speech", "remote:glossary"], (scope) => registerUi(scope));
     try {
       await ui;
     } catch (error64) {
@@ -42484,7 +42607,8 @@ async function registerUi(scope) {
     },
     transcribe: async (request, signal) => await scope.remote.speech.transcribe(request, signal),
     glossary: () => glossary.entries,
-    glossarySource: () => glossary.source
+    glossarySource: () => glossary.source,
+    selection: () => getSpeechSelection()
   };
   const settingsActions = {
     glossary,
@@ -42493,14 +42617,25 @@ async function registerUi(scope) {
       if (!next.writable) throw new Error("\u0421\u043B\u043E\u0432\u0430\u0440\u044C \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0447\u0442\u0435\u043D\u0438\u044F.");
       return next;
     },
-    modelStatus: async () => {
+    speechModels: async () => {
       const result = await scope.remote.speech.catalog();
       if (!result.ok) throw new Error(result.error.message);
-      return result.value.providers.find((provider) => provider.id === "gigaam-local")?.preparation;
+      const providers = result.value.providers.map((provider) => ({
+        id: provider.id,
+        name: provider.name,
+        languages: provider.languages.filter((language) => language !== "auto"),
+        preparation: provider.preparation
+      }));
+      reconcileSpeechSelection(providers);
+      return providers;
     },
-    prepareModel: async () => {
-      const result = await scope.remote.speech.prepare("gigaam-local", void 0);
+    prepareModel: async (providerId) => {
+      const result = await scope.remote.speech.prepare(providerId, void 0);
       if (!result.ok) throw new Error(result.error.message);
+    },
+    speechSelection: () => getSpeechSelection(),
+    setSpeechSelection: (selection) => {
+      setSpeechSelection(selection);
     }
   };
   const activityRegistration = scope.slots.inject("conversation.input.activity", () => scope.slots.register({

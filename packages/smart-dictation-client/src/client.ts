@@ -6,6 +6,7 @@ import { LearningController } from './learning'
 import type { SpeechTranscriber } from './dictation'
 import { ClientGlossaryStore } from './glossary-store'
 import { GlossaryController, browserCacheStorage } from './glossary'
+import { getSpeechSelection, reconcileSpeechSelection, setSpeechSelection, type SpeechSelection } from './speech-selection'
 
 /** Cordis services this client needs before it may touch `ctx.remote` or `ctx.slots`. */
 export const inject = ['remote', 'slots']
@@ -16,7 +17,7 @@ interface RemoteSpeech {
     | { ok: false; error: { message: string } }
   >
   prepare(providerId: string, options?: unknown): Promise<{ ok: true } | { ok: false; error: { message: string } }>
-  catalog(): Promise<RemoteResult<{ providers: Array<{ id: string; preparation: ModelStatus }> }>>
+  catalog(): Promise<RemoteResult<{ providers: Array<{ id: string; name: string; languages: readonly string[]; preparation: ModelStatus }> }>>
 }
 
 type RemoteResult<T> = { ok: true; value: T } | { ok: false; error: { message: string } }
@@ -63,7 +64,7 @@ export async function apply(ctx: ClientContext): Promise<() => Promise<void>> {
     // Remote namespaces are Cordis services in their own right (`remote.glossary`
     // and `remote.speech`), so they only become reachable inside an injection
     // scope. Accessing them directly on the root context throws.
-    const ui = ctx.inject(['remote.speech', 'remote.glossary'], (scope) => registerUi(scope))
+    const ui = ctx.inject(['remote:speech', 'remote:glossary'], (scope) => registerUi(scope))
     try {
       await ui
     } catch (error) {
@@ -111,7 +112,8 @@ async function registerUi(scope: ClientContext): Promise<void> {
     },
     transcribe: async (request, signal) => await scope.remote.speech.transcribe(request, signal),
     glossary: () => glossary.entries,
-    glossarySource: () => glossary.source
+    glossarySource: () => glossary.source,
+    selection: () => getSpeechSelection()
   }
   const settingsActions = {
     glossary,
@@ -120,15 +122,24 @@ async function registerUi(scope: ClientContext): Promise<void> {
       if (!next.writable) throw new Error('Словарь доступен только для чтения.')
       return next
     },
-    modelStatus: async (): Promise<ModelStatus | undefined> => {
+    speechModels: async () => {
       const result = await scope.remote.speech.catalog()
       if (!result.ok) throw new Error(result.error.message)
-      return result.value.providers.find((provider) => provider.id === 'gigaam-local')?.preparation
+      const providers = result.value.providers.map((provider) => ({
+        id: provider.id,
+        name: provider.name,
+        languages: provider.languages.filter((language) => language !== 'auto'),
+        preparation: provider.preparation
+      }))
+      reconcileSpeechSelection(providers)
+      return providers
     },
-    prepareModel: async () => {
-      const result = await scope.remote.speech.prepare('gigaam-local', undefined)
+    prepareModel: async (providerId: string) => {
+      const result = await scope.remote.speech.prepare(providerId, undefined)
       if (!result.ok) throw new Error(result.error.message)
-    }
+    },
+    speechSelection: (): SpeechSelection => getSpeechSelection(),
+    setSpeechSelection: (selection: SpeechSelection) => { setSpeechSelection(selection) }
   }
 
   const activityRegistration = scope.slots.inject('conversation.input.activity', () => scope.slots.register({

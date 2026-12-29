@@ -1,6 +1,6 @@
 {
   "name": "@triagmas/dsh-smart-dictation-client",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "private": false,
   "type": "module",
   "main": "lib/index.js",
@@ -28,7 +28,7 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@deepseek-ai/dsh-experimental-api-speech-to-text": "0.2.3-alpha.4",
+    "@deepseek-ai/dsh-experimental-api-speech-to-text": "0.4.0-rc.2",
     "@smart-dictation/core": "workspace:*",
     "@triagmas/dsh-smart-dictation-provider": "workspace:*",
     "@types/react": "^18.3.12",
@@ -51,7 +51,7 @@
       "external": []
     }
   },
-  "description": "DSH Web dictation control and personal glossary for Smart Dictation.",
+  "description": "DSH Web dictation control, model choice, and personal glossary for Smart Dictation.",
   "license": "MIT",
   "author": "triagmas",
   "homepage": "https://github.com/triagmas/smart-dictation-dsh#readme",
@@ -73,7 +73,7 @@
   ],
   "engines": {
     "node": ">=22.19",
-    "dsh": ">=0.2.3-alpha.4 <0.3.0"
+    "dsh": "^0.4.0-rc.2"
   },
   "publishConfig": {
     "access": "public"
