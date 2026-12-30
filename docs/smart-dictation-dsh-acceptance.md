@@ -44,8 +44,10 @@
 | `pnpm release:verify` | PASS: SHA-256, `assets/gigaam_v3.onnx`, `assets/tinyasr/tinyasr.wasm`, locale, icon |
 | Bundle 1.1.1 | зависимости указывают на GitHub-ассеты 1.1.1; `engines.dsh` `^0.4.0-rc.2` |
 | CI `.github/workflows/ci.yml` | добавлены сборка provider/client и `git diff --exit-code` по `lib` до упаковки |
-| Установка bundle 1.1.1 в чистый `DSH_HOME` | PASS: профиль `web` создан в `/tmp` (на `/mnt/f` нельзя выставить 0600 для credentials), все три пакета 1.1.1, bundle включён в `dsh.profile.bundles` |
-| `dsh --dump-config` | PASS: строки `speech-to-text`, `speech-to-text-gigaam`, `api-speech-to-text`, `smart-dictation-client` активны |
+| Установка bundle 1.1.1 из GitHub Release в чистый `DSH_HOME` (установка/конфигурация) | PASS: профиль `web` создан в `/tmp` (на `/mnt/f` нельзя выставить 0600 для credentials), все три пакета 1.1.1, bundle включён в `dsh.profile.bundles` |
+| `dsh --dump-config` | PASS (конфигурация): присутствуют строки `speech-to-text`, `speech-to-text-gigaam`, `api-speech-to-text`, `smart-dictation-client` |
+| Установка `@triagmas/dsh-smart-dictation@1.1.1` из npm в чистый `DSH_HOME` (установка/конфигурация) | PASS: все три пакета 1.1.1; в registry у bundle зависимости `1.1.1`, `engines.dsh` `^0.4.0-rc.2` |
+| Запуск DSH Web из npm-профиля | PASS (только Host): процесс стартует без ошибок активации, `POST /api/speech/catalog` HTTP 200, оба локальных провайдера; UI-клиент и рендер настроек в браузере не проверялись |
 | `POST /api/speech/catalog` в DSH 0.4 | HTTP 200; провайдеры `gigaam-local` и `tinyasr-local`, `maxDurationSeconds` 120, `maxAudioBytes` 4194304 |
 | `speech/prepare` TinyASR | PASS: `tinyasr-local` дошёл до `ready` (скачано 33 400 935 байт модели и остальные ассеты) |
 | `speech/transcribe` TinyASR, `ru` | «Покажите мне мои последние транзакции.»; 6.74 с аудио за 0.37 с |
@@ -59,14 +61,18 @@
 - `dsh.profile.bundles` содержит `@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app` и
   `@triagmas/dsh-smart-dictation`.
 
-Не проверялось в этом цикле: реальный микрофон, отображение обновлённых настроек в браузере,
-живой профиль `web` (там остаётся 1.1.0) и живой инференс GigaAM. Для этого нужны отдельная
-перезагрузка и ручная проверка владельца. Результаты 1.1.0 ниже — исторический отчёт и не
-переносятся на 1.1.1.
+Не проверялось в этом цикле: реальный микрофон, отображение обновлённых настроек и запуск
+UI-клиента в браузере, живой профиль `web` (там остаётся 1.1.0) и живой инференс GigaAM. Для
+этого нужны отдельная перезагрузка и ручная проверка владельца. Результаты 1.1.0 ниже —
+исторический отчёт и не переносятся на 1.1.1.
 
-Изолированный Host для проверки: `DSH_HOME=/tmp/sd-1.1.1-e2e-1798595003`, порт 45103.
+Изолированный Host для проверки TinyASR: `DSH_HOME=/tmp/sd-1.1.1-e2e-1798595003`, порт 45103.
 TinyASR-аудио — фикстуры `ru2-16k.wav` и `en.wav`, приведённые к каноническому WAV (у исходных
 был лишний `LIST` chunk до `data`, поэтому транспорт DSH их отклонял).
+
+npm-проверка: `@triagmas/dsh-smart-dictation@1.1.1` установлен в
+`DSH_HOME=/tmp/sd-npm-1.1.1-e2e-1798626164`; `POST /api/speech/catalog` вернул HTTP 200 и обоих
+провайдеров.
 
 ---
 
