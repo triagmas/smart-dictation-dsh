@@ -149,3 +149,51 @@ describe('GlossaryStore repair ordering', () => {
     await expect(subject.read()).resolves.toEqual(restored)
   })
 })
+
+describe('GlossaryStore id migration and cache scope', () => {
+  it('repairs legacy duplicate ids once and preserves terms, variants and revision', async () => {
+    const subject = await store()
+    const legacy = {
+      version: 1,
+      revision: 5,
+      entries: [
+        { ...entry, id: 'c', canonical: 'C++', variants: ['си плюс плюс'] },
+        { ...entry, id: 'c', canonical: 'C#', variants: ['си шарп'] }
+      ]
+    }
+    await writeFile(join(root!, 'glossary.json'), JSON.stringify(legacy))
+    const document = await subject.read()
+    expect(document.revision).toBe(5)
+    expect(document.entries.map((item) => item.canonical)).toEqual(['C++', 'C#'])
+    expect(document.entries[0]!.variants).toEqual(['си плюс плюс'])
+    expect(new Set(document.entries.map((item) => item.id)).size).toBe(2)
+    // A strict replacement with the documented entries is accepted.
+    const saved = await subject.replace(document, 5)
+    expect(saved.revision).toBe(6)
+    expect(saved.entries.map((item) => item.canonical)).toEqual(['C++', 'C#'])
+  })
+
+  it('rejects duplicate ids on Host replacement', async () => {
+    const subject = await store()
+    await expect(subject.replace({
+      version: 1,
+      revision: 0,
+      entries: [{ ...entry, id: 'same' }, { ...entry, id: 'same', canonical: 'Docker' }]
+    }, 0)).rejects.toThrow(/unique|duplicate|invalid/iu)
+  })
+
+  it('derives a stable store id per root so caches can be profile-scoped', async () => {
+    const first = await store()
+    const one = (await first.read()).storeId
+    expect(one).toBeDefined()
+    const second = new GlossaryStore({ root: root! })
+    expect((await second.read()).storeId).toBe(one)
+    const otherRoot = await mkdtemp(join(tmpdir(), 'smart-dictation-glossary-other-'))
+    try {
+      const other = new GlossaryStore({ root: otherRoot })
+      expect((await other.read()).storeId).not.toBe(one)
+    } finally {
+      await rm(otherRoot, { recursive: true, force: true })
+    }
+  })
+})

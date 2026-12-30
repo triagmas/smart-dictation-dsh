@@ -985,9 +985,9 @@ var GIGAAM_PREPROCESSOR_PATH = fileURLToPath(
 );
 
 // src/model-manager.ts
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, open, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
 import { join, resolve as resolve2 } from "node:path";
 import { Readable } from "node:stream";
 var ModelPreparationError = class extends Error {
@@ -1010,10 +1010,13 @@ function hashFile(path) {
 function isMissing(error62) {
   return typeof error62 === "object" && error62 !== null && "code" in error62 && error62.code === "ENOENT";
 }
+var MAX_CORRUPT_FILES = 3;
+var LOCK_FILE = ".prepare.lock";
 var ModelManager = class {
   root;
   assets;
   defaultSource;
+  downloadTimeoutMs;
   listeners = /* @__PURE__ */ new Set();
   current = { state: "unprepared" };
   active;
@@ -1022,6 +1025,10 @@ var ModelManager = class {
     this.root = resolve2(options.root);
     this.assets = options.assets;
     this.defaultSource = options.defaultSource;
+    this.downloadTimeoutMs = options.downloadTimeoutMs ?? 10 * 60 * 1e3;
+    if (!Number.isFinite(this.downloadTimeoutMs) || this.downloadTimeoutMs <= 0) {
+      throw new Error("downloadTimeoutMs must be positive");
+    }
     for (const asset of this.assets) {
       if (!asset.filename || asset.filename.includes("/") || asset.filename.includes("\\") || asset.filename === "..") {
         throw new Error("asset filename must be a plain file name");
@@ -1087,10 +1094,31 @@ var ModelManager = class {
     await active.promise.catch(() => void 0);
     if (this.current.state !== "failed") this.setSnapshot({ state: "cancelled" });
   }
+  /**
+   * Re-hash existing model files before a new native/WASM session binds to
+   * them. A corrupted file is reported as an integrity failure; the next
+   * explicit prepare() quarantines and re-downloads it.
+   */
+  async verify() {
+    if (this.active) await this.active.promise;
+    for (const asset of this.assets) {
+      const target = this.pathOf(asset.filename);
+      if (!await this.fileExists(target)) {
+        throw new ModelPreparationError("integrity", `missing model file: ${asset.filename}`);
+      }
+      const actual = await hashFile(target);
+      if (actual !== asset.sha256) {
+        throw new ModelPreparationError("integrity", `integrity check failed for ${asset.filename}`);
+      }
+    }
+  }
   async run(active) {
     this.setSnapshot({ state: "checking", step: "verify", source: active.source });
+    let releaseLock;
     try {
       await mkdir(this.root, { recursive: true, mode: 448 });
+      await chmod(this.root, 448).catch(() => void 0);
+      releaseLock = await this.acquireRootLock(active);
       for (const asset of this.assets) {
         this.throwIfCancelled(active);
         const target = this.pathOf(asset.filename);
@@ -1098,12 +1126,13 @@ var ModelManager = class {
           this.setSnapshot({ state: "checking", step: "verify", source: active.source });
           const actual = await hashFile(target);
           if (actual !== asset.sha256) {
-            const rejected = `${target}.bad-${Date.now()}`;
+            const rejected = `${target}.bad-${Date.now()}-${randomUUID().slice(0, 8)}`;
             try {
               await rename(target, rejected);
             } catch {
               await rm(target, { force: true });
             }
+            await this.pruneCorrupt(asset.filename);
             await this.download(active, asset);
           }
           continue;
@@ -1127,60 +1156,67 @@ var ModelManager = class {
       const message = kind === "storage" ? "could not write model files" : "model download failed";
       this.fail(kind, message);
       throw new ModelPreparationError(kind, message);
+    } finally {
+      await releaseLock?.();
     }
   }
   async download(active, asset) {
     const url2 = asset.urls[active.source];
     if (!url2) throw new ModelPreparationError("source", "unknown download source");
     const target = this.pathOf(asset.filename);
-    const part = `${target}.part`;
+    const part = `${target}.part-${process.pid}-${randomUUID()}`;
     let committed = false;
+    let handle;
     try {
-      await writeFile(part, new Uint8Array(), { mode: 384 });
+      handle = await open(part, "wx", 384);
       this.setSnapshot({
         state: "downloading",
         step: "download",
         source: active.source,
         progress: { filename: asset.filename, downloadedBytes: 0, totalBytes: asset.bytes, percent: 0 }
       });
+      const timeout = AbortSignal.timeout(this.downloadTimeoutMs);
+      const requestSignal = AbortSignal.any([active.controller.signal, timeout]);
       let response;
       try {
-        response = await fetch(url2, { signal: active.controller.signal, redirect: "follow" });
+        response = await fetch(url2, { signal: requestSignal, redirect: "follow" });
       } catch (error62) {
-        if (active.cancelRequested || isAbortError(error62)) throw error62;
+        if (active.cancelRequested) throw error62;
+        if (timeout.aborted) throw new ModelPreparationError("network", "model download timed out");
+        if (isAbortError(error62)) throw error62;
         throw new ModelPreparationError("network", "model download failed");
       }
       if (!response.ok || !response.body) {
         throw new ModelPreparationError("network", `model download failed (${response.status})`);
       }
-      const handle = await open(part, "w", 384);
       let downloaded = 0;
-      try {
-        const stream = Readable.fromWeb(response.body);
-        for await (const chunk of stream) {
-          this.throwIfCancelled(active);
-          const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-          if (downloaded + buffer.length > asset.bytes) {
-            throw new ModelPreparationError("integrity", `model is larger than expected for ${asset.filename}`);
-          }
-          downloaded += buffer.length;
-          await handle.write(buffer);
-          this.setSnapshot({
-            state: "downloading",
-            step: "download",
-            source: active.source,
-            progress: {
-              filename: asset.filename,
-              downloadedBytes: downloaded,
-              totalBytes: asset.bytes,
-              percent: Math.min(100, downloaded / asset.bytes * 100)
-            }
-          });
+      const stream = Readable.fromWeb(response.body);
+      for await (const chunk of stream) {
+        this.throwIfCancelled(active);
+        if (timeout.aborted) throw new ModelPreparationError("network", "model download timed out");
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (downloaded + buffer.length > asset.bytes) {
+          throw new ModelPreparationError("integrity", `model is larger than expected for ${asset.filename}`);
         }
-        await handle.sync();
-      } finally {
-        await handle.close();
+        downloaded += buffer.length;
+        await handle.write(buffer);
+        this.setSnapshot({
+          state: "downloading",
+          step: "download",
+          source: active.source,
+          progress: {
+            filename: asset.filename,
+            downloadedBytes: downloaded,
+            totalBytes: asset.bytes,
+            percent: Math.min(100, downloaded / asset.bytes * 100)
+          }
+        });
       }
+      await handle.sync();
+      await handle.close();
+      handle = void 0;
+      if (timeout.aborted) throw new ModelPreparationError("network", "model download timed out");
+      this.throwIfCancelled(active);
       if (downloaded !== asset.bytes) {
         throw new ModelPreparationError("integrity", `integrity check failed for ${asset.filename}`);
       }
@@ -1191,8 +1227,62 @@ var ModelManager = class {
       await rename(part, target);
       committed = true;
     } finally {
+      await handle?.close().catch(() => void 0);
       if (!committed) await rm(part, { force: true }).catch(() => {
       });
+    }
+  }
+  /**
+   * One preparation per model root across Host processes. A stale lock from a
+   * crashed process is reclaimed after the download deadline.
+   */
+  async acquireRootLock(active) {
+    const lock = join(this.root, LOCK_FILE);
+    const started = Date.now();
+    const staleMs = this.downloadTimeoutMs + 5 * 60 * 1e3;
+    const waitLimit = this.downloadTimeoutMs + 60 * 1e3;
+    for (; ; ) {
+      this.throwIfCancelled(active);
+      try {
+        const handle = await open(lock, "wx", 384);
+        try {
+          await handle.writeFile(`${process.pid}
+`, "utf8");
+        } finally {
+          await handle.close();
+        }
+        return async () => {
+          await rm(lock, { force: true }).catch(() => void 0);
+        };
+      } catch (error62) {
+        if (!isAlreadyExists(error62)) throw error62;
+        try {
+          const info = await stat(lock);
+          if (Date.now() - info.mtimeMs > staleMs) {
+            await rm(lock, { force: true }).catch(() => void 0);
+            continue;
+          }
+        } catch (statError) {
+          if (isMissing(statError)) continue;
+          throw statError;
+        }
+        if (Date.now() - started > waitLimit) {
+          throw new ModelPreparationError("storage", "another process is preparing the model");
+        }
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
+      }
+    }
+  }
+  /** Keep only the newest corrupt artifacts for an asset; never touch other files. */
+  async pruneCorrupt(filename) {
+    const prefix = `${filename}.bad-`;
+    try {
+      const names = (await readdir(this.root)).filter((name2) => name2.startsWith(prefix)).sort();
+      const excess = names.length - MAX_CORRUPT_FILES;
+      for (let index = 0; index < excess; index += 1) {
+        await rm(join(this.root, names[index]), { force: true }).catch(() => void 0);
+      }
+    } catch {
     }
   }
   throwIfCancelled(active) {
@@ -1216,6 +1306,9 @@ var ModelManager = class {
 };
 function isAbortError(error62) {
   return typeof error62 === "object" && error62 !== null && "name" in error62 && error62.name === "AbortError";
+}
+function isAlreadyExists(error62) {
+  return typeof error62 === "object" && error62 !== null && "code" in error62 && error62.code === "EEXIST";
 }
 function isStorageError(error62) {
   return typeof error62 === "object" && error62 !== null && "code" in error62 && ["EACCES", "EIO", "ENOSPC", "EROFS", "EPERM"].includes(String(error62.code));
@@ -1262,6 +1355,61 @@ function decodeCtc(logits, vocab, options) {
   return text.replace(/ +/g, " ").trim();
 }
 
+// ../smart-dictation-core/src/glossary.ts
+function slug(value) {
+  const normalized = value.toLocaleLowerCase("ru-RU").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/gu, "");
+  return normalized || "term";
+}
+function stableHash(value) {
+  let hash2 = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash2 ^= value.charCodeAt(index);
+    hash2 = Math.imul(hash2, 16777619);
+  }
+  return (hash2 >>> 0).toString(36);
+}
+function baseId(canonical) {
+  const normalized = canonical.trim().toLocaleLowerCase("ru-RU");
+  return `${slug(normalized)}-${stableHash(normalized)}`;
+}
+function uniqueId(canonical, used) {
+  const base = baseId(canonical);
+  if (!used.has(base)) return base;
+  for (let suffix = 2; ; suffix += 1) {
+    const candidate = `${base}-${suffix}`;
+    if (!used.has(candidate)) return candidate;
+  }
+}
+function ensureUniqueGlossaryIds(entries) {
+  const used = /* @__PURE__ */ new Set();
+  let changed = false;
+  const next = entries.map((entry) => {
+    const current = typeof entry.id === "string" ? entry.id : "";
+    if (current.length > 0 && !used.has(current)) {
+      used.add(current);
+      return entry;
+    }
+    changed = true;
+    const canonical = typeof entry.canonical === "string" ? entry.canonical : "";
+    const id = uniqueId(canonical, used);
+    used.add(id);
+    return { ...entry, id };
+  });
+  return { entries: next, changed };
+}
+function migrateGlossaryDocumentIds(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { value, changed: false };
+  const document = value;
+  if (!Array.isArray(document.entries)) return { value, changed: false };
+  if (document.entries.some((entry) => !entry || typeof entry !== "object" || Array.isArray(entry))) {
+    return { value, changed: false };
+  }
+  const entries = document.entries;
+  const { entries: migrated, changed } = ensureUniqueGlossaryIds(entries);
+  if (!changed) return { value, changed: false };
+  return { value: { ...value, entries: migrated }, changed: true };
+}
+
 // ../smart-dictation-core/src/learning.ts
 var TOKEN = new RegExp("\\p{L}[\\p{L}\\p{N}_.+#-]*", "gu");
 var CAPITALIZED = new RegExp("^\\p{Lu}[\\p{L}\\p{N}_.+#-]*$", "u");
@@ -1269,6 +1417,8 @@ var CAPITALIZED = new RegExp("^\\p{Lu}[\\p{L}\\p{N}_.+#-]*$", "u");
 // src/wav.ts
 var RIFF = "RIFF";
 var WAVE = "WAVE";
+var MAX_AUDIO_SECONDS = 120;
+var MAX_AUDIO_SAMPLES = MAX_AUDIO_SECONDS * 16e3;
 function ascii(view, offset, length) {
   let value = "";
   for (let index = 0; index < length; index += 1) {
@@ -1276,7 +1426,7 @@ function ascii(view, offset, length) {
   }
   return value;
 }
-function decodeWav(input2) {
+function decodeWav(input2, maxSamples = MAX_AUDIO_SAMPLES) {
   const view = new DataView(input2.buffer, input2.byteOffset, input2.byteLength);
   if (view.byteLength < 12 || ascii(view, 0, 4) !== RIFF || ascii(view, 8, 4) !== WAVE) {
     throw new Error("not a RIFF/WAVE file");
@@ -1310,7 +1460,12 @@ function decodeWav(input2) {
   if (format.channels !== 1) throw new Error("only mono WAV is supported");
   if (format.sampleRate !== 16e3) throw new Error("only 16 kHz WAV is supported");
   if (format.bits !== 16) throw new Error("only PCM16 WAV is supported");
-  const samples = new Float32Array(data.byteLength / 2);
+  const sampleCount = data.byteLength / 2;
+  if (!Number.isFinite(maxSamples) || maxSamples < 0) throw new Error("invalid maximum sample count");
+  if (sampleCount > maxSamples) {
+    throw new Error(`audio is too long: longer than ${Math.floor(maxSamples / 16e3)} seconds or exceeds ${maxSamples} samples`);
+  }
+  const samples = new Float32Array(sampleCount);
   const samplesView = new DataView(data.buffer, data.byteOffset, data.byteLength);
   for (let index = 0; index < samples.length; index += 1) {
     samples[index] = samplesView.getInt16(index * 2, true) / 32768;
@@ -1319,7 +1474,7 @@ function decodeWav(input2) {
 }
 
 // src/recognizer.ts
-var MAX_AUDIO_SECONDS = 120;
+var MAX_AUDIO_SECONDS2 = 120;
 function parseVocab(text) {
   const vocab = [];
   for (const line of text.split(/\r?\n/u)) {
@@ -1357,10 +1512,17 @@ var GigaAmRecognizer = class _GigaAmRecognizer {
     const ort = options.ort ?? await loadOrt();
     const vocab = parseVocab(await readFile(paths.vocab, "utf8"));
     const sessionOptions = { intraOpNumThreads: threads, interOpNumThreads: 1 };
-    const [preprocessor, acoustic] = await Promise.all([
-      ort.InferenceSession.create(paths.preprocessor, sessionOptions),
-      ort.InferenceSession.create(paths.acoustic, sessionOptions)
-    ]);
+    const preprocessor = await ort.InferenceSession.create(paths.preprocessor, sessionOptions);
+    let acoustic;
+    try {
+      acoustic = await ort.InferenceSession.create(paths.acoustic, sessionOptions);
+    } catch (error62) {
+      try {
+        await preprocessor.release?.();
+      } catch {
+      }
+      throw error62;
+    }
     return new _GigaAmRecognizer(
       ort,
       preprocessor,
@@ -1372,9 +1534,9 @@ var GigaAmRecognizer = class _GigaAmRecognizer {
   async transcribe(wav, signal) {
     if (this.closed) throw new Error("recognizer is closed");
     signal?.throwIfAborted();
-    const { samples } = decodeWav(wav);
+    const { samples } = decodeWav(wav, MAX_AUDIO_SECONDS2 * 16e3);
     if (samples.length === 0) throw new Error("empty audio");
-    if (samples.length > MAX_AUDIO_SECONDS * 16e3) throw new Error("audio is too long");
+    if (samples.length > MAX_AUDIO_SECONDS2 * 16e3) throw new Error("audio is too long");
     const waveforms = new this.ort.Tensor("float32", samples, [1, samples.length]);
     const waveformsLens = new this.ort.Tensor("int64", BigInt64Array.from([BigInt(samples.length)]), [1]);
     const pre = await this.preprocessor.run({ waveforms, waveforms_lens: waveformsLens });
@@ -1406,10 +1568,18 @@ var GigaAmRecognizer = class _GigaAmRecognizer {
 };
 
 // src/provider.ts
-var MAX_AUDIO_SECONDS2 = 120;
-var MAX_AUDIO_SAMPLES = MAX_AUDIO_SECONDS2 * 16e3;
+var MAX_AUDIO_SECONDS3 = 120;
+var MAX_AUDIO_SAMPLES2 = MAX_AUDIO_SECONDS3 * 16e3;
+var MAX_WAV_BYTES = 44 + MAX_AUDIO_SAMPLES2 * 2;
+var MAX_PENDING_JOBS = 4;
+var SUPPORTED_LANGUAGES = ["ru", "auto"];
 function isAbort(error62) {
   return typeof error62 === "object" && error62 !== null && "name" in error62 && error62.name === "AbortError";
+}
+function abortError() {
+  const error62 = new Error("transcription aborted");
+  error62.name = "AbortError";
+  return error62;
 }
 var GigaAmProvider = class {
   info;
@@ -1421,6 +1591,7 @@ var GigaAmProvider = class {
   recognizer;
   recognizerPromise;
   tail = Promise.resolve();
+  pendingJobs = 0;
   closed = false;
   preparing = false;
   prepareStartedAt = 0;
@@ -1457,22 +1628,36 @@ var GigaAmProvider = class {
     };
   }
   transcribe(input2, signal) {
-    const job = this.tail.then(
-      async () => await this.perform(input2, signal),
-      async () => await this.perform(input2, signal)
-    );
+    if (this.closed) return Promise.reject(new Error("GigaAM provider is closed"));
+    if (signal.aborted) return Promise.reject(abortError());
+    if (this.pendingJobs >= MAX_PENDING_JOBS) {
+      return Promise.reject(new Error("GigaAM provider is busy: transcription queue is full"));
+    }
+    this.pendingJobs += 1;
+    const run = async () => {
+      this.pendingJobs -= 1;
+      return await this.perform(input2, signal);
+    };
+    const job = this.tail.then(run, run);
     this.tail = job.then(() => void 0, () => void 0);
     return job;
   }
   async close() {
     if (this.closed) return;
     this.closed = true;
+    await this.model.cancel().catch(() => void 0);
+    await this.tail.catch(() => void 0);
     const pending = this.recognizerPromise;
     if (pending) await pending.catch(() => void 0);
-    if (this.recognizer) await this.recognizer.close();
-    this.recognizer = void 0;
+    try {
+      if (this.recognizer) await this.recognizer.close();
+    } finally {
+      this.recognizer = void 0;
+      this.recognizerPromise = void 0;
+    }
   }
   startPreparation(options) {
+    if (this.closed) return;
     this.preparing = true;
     this.prepareStartedAt = Date.now();
     const preparation = options?.downloadSource === void 0 ? this.model.prepare() : this.model.prepare({ downloadSource: options.downloadSource });
@@ -1515,23 +1700,40 @@ var GigaAmProvider = class {
   }
   async perform(input2, signal) {
     if (this.closed) throw new Error("GigaAM provider is closed");
-    signal.throwIfAborted();
+    if (signal.aborted) throw abortError();
+    if (!SUPPORTED_LANGUAGES.includes(input2.language)) {
+      throw new Error(`unsupported language: ${input2.language}`);
+    }
+    if (input2.audio.byteLength > MAX_WAV_BYTES) throw new Error("audio is longer than 120 seconds");
+    const { samples } = decodeWav(input2.audio, MAX_AUDIO_SAMPLES2);
+    if (samples.length === 0) throw new Error("empty audio");
+    if (this.closed) throw new Error("GigaAM provider is closed");
+    if (signal.aborted) throw abortError();
+    let preparedNow = false;
     if (this.model.snapshot().state !== "ready") {
       this.preparing = true;
       this.prepareStartedAt = Date.now();
+      const onAbort = () => {
+        void this.model.cancel().catch(() => void 0);
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
       try {
         await this.model.prepare();
+      } catch (error62) {
+        if (signal.aborted) throw abortError();
+        throw error62;
       } finally {
+        signal.removeEventListener("abort", onAbort);
         this.preparing = false;
       }
+      if (this.closed) throw new Error("GigaAM provider is closed");
+      if (signal.aborted) throw abortError();
       if (this.model.snapshot().state !== "ready") throw new Error("GigaAM model is not prepared");
+      preparedNow = true;
     }
-    if (!["ru", "auto"].includes(input2.language)) throw new Error(`unsupported language: ${input2.language}`);
-    const { samples } = decodeWav(input2.audio);
-    if (samples.length > MAX_AUDIO_SAMPLES) throw new Error("audio is longer than 120 seconds");
-    signal.throwIfAborted();
-    const recognizer = await this.ensureRecognizer();
-    signal.throwIfAborted();
+    const recognizer = await this.ensureRecognizer(!preparedNow);
+    if (this.closed) throw new Error("GigaAM provider is closed");
+    if (signal.aborted) throw abortError();
     const startedAt = performance.now();
     let text;
     try {
@@ -1540,7 +1742,8 @@ var GigaAmProvider = class {
       if (signal.aborted || isAbort(error62)) throw error62;
       throw error62;
     }
-    signal.throwIfAborted();
+    if (this.closed) throw new Error("GigaAM provider is closed");
+    if (signal.aborted) throw abortError();
     const inferenceSeconds = (performance.now() - startedAt) / 1e3;
     return {
       text,
@@ -1548,25 +1751,40 @@ var GigaAmProvider = class {
       inferenceSeconds
     };
   }
-  async ensureRecognizer() {
+  async ensureRecognizer(verifyModel) {
+    if (this.closed) throw new Error("GigaAM provider is closed");
     if (this.recognizer) return this.recognizer;
     if (!this.recognizerPromise) {
-      this.recognizerPromise = this.createRecognizer({
-        preprocessor: this.preprocessorPath,
-        acoustic: this.model.pathOf("v3_e2e_ctc.int8.onnx"),
-        vocab: this.model.pathOf("v3_e2e_ctc_vocab.txt")
-      }, { threads: this.threads }).then(
-        (recognizer) => {
-          this.recognizer = recognizer;
-          return recognizer;
+      const creation = (async () => {
+        if (verifyModel) await this.model.verify?.();
+        if (this.closed) throw new Error("GigaAM provider is closed");
+        return await this.createRecognizer({
+          preprocessor: this.preprocessorPath,
+          acoustic: this.model.pathOf("v3_e2e_ctc.int8.onnx"),
+          vocab: this.model.pathOf("v3_e2e_ctc_vocab.txt")
+        }, { threads: this.threads });
+      })().then(
+        async (recognizer2) => {
+          if (this.closed) {
+            await recognizer2.close().catch(() => void 0);
+            throw new Error("GigaAM provider is closed");
+          }
+          this.recognizer = recognizer2;
+          return recognizer2;
         },
         (error62) => {
           this.recognizerPromise = void 0;
           throw error62;
         }
-      );
+      ).catch((error62) => {
+        this.recognizerPromise = void 0;
+        throw error62;
+      });
+      this.recognizerPromise = creation;
     }
-    return await this.recognizerPromise;
+    const recognizer = await this.recognizerPromise;
+    if (this.closed) throw new Error("GigaAM provider is closed");
+    return recognizer;
   }
 };
 
@@ -1576,7 +1794,7 @@ import { gunzipSync } from "node:zlib";
 var CHUNK_SAMPLES = 8e4;
 var ERR_BUF_SIZE = 512;
 var PARA_ERR_BUF_SIZE = 256;
-var MAX_AUDIO_SAMPLES2 = 120 * 16e3;
+var MAX_AUDIO_SAMPLES3 = 120 * 16e3;
 var MODEL_LANGUAGES = ["ru", "en", "uk"];
 function readCString(x, ptr) {
   if (!ptr) return null;
@@ -1712,7 +1930,7 @@ var TinyAsrRecognizer = class _TinyAsrRecognizer {
     }
     const { samples } = decodeWav(wav);
     if (samples.length === 0) throw new Error("empty audio");
-    if (samples.length > MAX_AUDIO_SAMPLES2) throw new Error("TinyASR audio is longer than 120 seconds");
+    if (samples.length > MAX_AUDIO_SAMPLES3) throw new Error("TinyASR audio is longer than 120 seconds");
     const text = this.transcribePcm(samples, code);
     signal?.throwIfAborted();
     return text;
@@ -1788,11 +2006,18 @@ var TinyAsrRecognizer = class _TinyAsrRecognizer {
 };
 
 // src/tinyasr-provider.ts
-var MAX_AUDIO_SECONDS3 = 120;
-var MAX_AUDIO_SAMPLES3 = MAX_AUDIO_SECONDS3 * 16e3;
-var SUPPORTED_LANGUAGES = ["ru", "en", "auto"];
+var MAX_AUDIO_SECONDS4 = 120;
+var MAX_AUDIO_SAMPLES4 = MAX_AUDIO_SECONDS4 * 16e3;
+var MAX_WAV_BYTES2 = 44 + MAX_AUDIO_SAMPLES4 * 2;
+var MAX_PENDING_JOBS2 = 4;
+var SUPPORTED_LANGUAGES2 = ["ru", "en", "auto"];
 function isAbort2(error62) {
   return typeof error62 === "object" && error62 !== null && "name" in error62 && error62.name === "AbortError";
+}
+function abortError2() {
+  const error62 = new Error("transcription aborted");
+  error62.name = "AbortError";
+  return error62;
 }
 var TinyAsrProvider = class {
   info;
@@ -1804,6 +2029,7 @@ var TinyAsrProvider = class {
   recognizer;
   recognizerPromise;
   tail = Promise.resolve();
+  pendingJobs = 0;
   closed = false;
   preparing = false;
   prepareStartedAt = 0;
@@ -1818,7 +2044,7 @@ var TinyAsrProvider = class {
       id: "tinyasr-local",
       name: "TinyASR (Telegram, RU/EN, local)",
       location: "host-local",
-      languages: [...SUPPORTED_LANGUAGES],
+      languages: [...SUPPORTED_LANGUAGES2],
       downloadSources: [...this.model.sources()],
       setupEstimate: {
         recommendedDiskBytes: 150 * 1024 * 1024,
@@ -1840,22 +2066,36 @@ var TinyAsrProvider = class {
     };
   }
   transcribe(input2, signal) {
-    const job = this.tail.then(
-      async () => await this.perform(input2, signal),
-      async () => await this.perform(input2, signal)
-    );
+    if (this.closed) return Promise.reject(new Error("TinyASR provider is closed"));
+    if (signal.aborted) return Promise.reject(abortError2());
+    if (this.pendingJobs >= MAX_PENDING_JOBS2) {
+      return Promise.reject(new Error("TinyASR provider is busy: transcription queue is full"));
+    }
+    this.pendingJobs += 1;
+    const run = async () => {
+      this.pendingJobs -= 1;
+      return await this.perform(input2, signal);
+    };
+    const job = this.tail.then(run, run);
     this.tail = job.then(() => void 0, () => void 0);
     return job;
   }
   async close() {
     if (this.closed) return;
     this.closed = true;
+    await this.model.cancel().catch(() => void 0);
+    await this.tail.catch(() => void 0);
     const pending = this.recognizerPromise;
     if (pending) await pending.catch(() => void 0);
-    if (this.recognizer) await this.recognizer.close();
-    this.recognizer = void 0;
+    try {
+      if (this.recognizer) await this.recognizer.close();
+    } finally {
+      this.recognizer = void 0;
+      this.recognizerPromise = void 0;
+    }
   }
   startPreparation(options) {
+    if (this.closed) return;
     this.preparing = true;
     this.prepareStartedAt = Date.now();
     const preparation = options?.downloadSource === void 0 ? this.model.prepare() : this.model.prepare({ downloadSource: options.downloadSource });
@@ -1898,25 +2138,40 @@ var TinyAsrProvider = class {
   }
   async perform(input2, signal) {
     if (this.closed) throw new Error("TinyASR provider is closed");
-    signal.throwIfAborted();
+    if (signal.aborted) throw abortError2();
+    if (!SUPPORTED_LANGUAGES2.includes(input2.language)) {
+      throw new Error(`unsupported language: ${input2.language}`);
+    }
+    if (input2.audio.byteLength > MAX_WAV_BYTES2) throw new Error("audio is longer than 120 seconds");
+    const { samples } = decodeWav(input2.audio, MAX_AUDIO_SAMPLES4);
+    if (samples.length === 0) throw new Error("empty audio");
+    if (this.closed) throw new Error("TinyASR provider is closed");
+    if (signal.aborted) throw abortError2();
+    let preparedNow = false;
     if (this.model.snapshot().state !== "ready") {
       this.preparing = true;
       this.prepareStartedAt = Date.now();
+      const onAbort = () => {
+        void this.model.cancel().catch(() => void 0);
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
       try {
         await this.model.prepare();
+      } catch (error62) {
+        if (signal.aborted) throw abortError2();
+        throw error62;
       } finally {
+        signal.removeEventListener("abort", onAbort);
         this.preparing = false;
       }
+      if (this.closed) throw new Error("TinyASR provider is closed");
+      if (signal.aborted) throw abortError2();
       if (this.model.snapshot().state !== "ready") throw new Error("TinyASR model is not prepared");
+      preparedNow = true;
     }
-    if (!SUPPORTED_LANGUAGES.includes(input2.language)) {
-      throw new Error(`unsupported language: ${input2.language}`);
-    }
-    const { samples } = decodeWav(input2.audio);
-    if (samples.length > MAX_AUDIO_SAMPLES3) throw new Error("audio is longer than 120 seconds");
-    signal.throwIfAborted();
-    const recognizer = await this.ensureRecognizer();
-    signal.throwIfAborted();
+    const recognizer = await this.ensureRecognizer(!preparedNow);
+    if (this.closed) throw new Error("TinyASR provider is closed");
+    if (signal.aborted) throw abortError2();
     const startedAt = performance.now();
     const language = input2.language === "auto" ? "ru" : input2.language;
     let text;
@@ -1926,7 +2181,8 @@ var TinyAsrProvider = class {
       if (signal.aborted || isAbort2(error62)) throw error62;
       throw error62;
     }
-    signal.throwIfAborted();
+    if (this.closed) throw new Error("TinyASR provider is closed");
+    if (signal.aborted) throw abortError2();
     const inferenceSeconds = (performance.now() - startedAt) / 1e3;
     return {
       text,
@@ -1934,34 +2190,50 @@ var TinyAsrProvider = class {
       inferenceSeconds
     };
   }
-  async ensureRecognizer() {
+  async ensureRecognizer(verifyModel) {
+    if (this.closed) throw new Error("TinyASR provider is closed");
     if (this.recognizer) return this.recognizer;
     if (!this.recognizerPromise) {
-      this.recognizerPromise = this.createRecognizer({
-        wasm: this.wasmPath,
-        model: this.model.pathOf("en-ru-uk.tzf.gz"),
-        vad: this.model.pathOf("silero_vad.onnx.gz"),
-        para: this.model.pathOf("tinypar.tpar.gz")
-      }, { threads: this.threads }).then(
-        (recognizer) => {
-          this.recognizer = recognizer;
-          return recognizer;
+      const creation = (async () => {
+        if (verifyModel) await this.model.verify?.();
+        if (this.closed) throw new Error("TinyASR provider is closed");
+        return await this.createRecognizer({
+          wasm: this.wasmPath,
+          model: this.model.pathOf("en-ru-uk.tzf.gz"),
+          vad: this.model.pathOf("silero_vad.onnx.gz"),
+          para: this.model.pathOf("tinypar.tpar.gz")
+        }, { threads: this.threads });
+      })().then(
+        async (recognizer2) => {
+          if (this.closed) {
+            await recognizer2.close().catch(() => void 0);
+            throw new Error("TinyASR provider is closed");
+          }
+          this.recognizer = recognizer2;
+          return recognizer2;
         },
         (error62) => {
           this.recognizerPromise = void 0;
           throw error62;
         }
-      );
+      ).catch((error62) => {
+        this.recognizerPromise = void 0;
+        throw error62;
+      });
+      this.recognizerPromise = creation;
     }
-    return await this.recognizerPromise;
+    const recognizer = await this.recognizerPromise;
+    if (this.closed) throw new Error("TinyASR provider is closed");
+    return recognizer;
   }
 };
 
 // src/tinyasr-assets.ts
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var TINYASR_REVISION = "ded454fb883c967cbb970a866170ada4b7f85fc9";
+var TINYASR_HF_REVISION = "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239";
 function urls2(path) {
-  const hf = `TelegramMessenger/TinyASR/resolve/main/models/${path}`;
+  const hf = `TelegramMessenger/TinyASR/resolve/${TINYASR_HF_REVISION}/models/${path}`;
   return {
     "https://huggingface.co": `https://huggingface.co/${hf}`,
     "https://hf-mirror.com": `https://hf-mirror.com/${hf}`,
@@ -4721,7 +4993,7 @@ function validateName(subject, value) {
 }
 
 // src/glossary-store.ts
-import { randomUUID } from "node:crypto";
+import { createHash as createHash2, randomUUID as randomUUID2 } from "node:crypto";
 import { constants } from "node:fs";
 import { access, copyFile, mkdir as mkdir2, open as open3, readFile as readFile3, rename as rename2, rm as rm2 } from "node:fs/promises";
 import { isAbsolute, join as join2, resolve as resolve3 } from "node:path";
@@ -24458,8 +24730,12 @@ var glossaryDocumentSchema = external_exports.object({
   version: external_exports.literal(1),
   revision: external_exports.number().int().nonnegative(),
   entries: external_exports.array(glossaryEntrySchema).max(5e3),
-  origin: external_exports.literal("seed").optional()
-});
+  origin: external_exports.literal("seed").optional(),
+  storeId: external_exports.string().min(1).optional()
+}).refine(
+  (document) => new Set(document.entries.map((entry) => entry.id)).size === document.entries.length,
+  { message: "entry ids must be unique", path: ["entries"] }
+);
 var glossaryReplaceRequestSchema = external_exports.object({
   document: glossaryDocumentSchema,
   expectedRevision: external_exports.number().int().nonnegative()
@@ -24670,6 +24946,7 @@ var GlossaryStore = class {
   backup;
   now;
   replaceFile;
+  storeId;
   tail = Promise.resolve();
   constructor(options) {
     if (!isAbsolute(options.root)) throw new Error(`glossary root must be absolute: ${options.root}`);
@@ -24678,17 +24955,19 @@ var GlossaryStore = class {
     this.backup = join2(this.root, GLOSSARY_BACKUP);
     this.now = options.now ?? (() => /* @__PURE__ */ new Date());
     this.replaceFile = options.rename ?? rename2;
+    this.storeId = createHash2("sha256").update(this.root).digest("hex").slice(0, 24);
   }
   async read() {
     let text;
     try {
       text = await readFile3(this.file, "utf8");
     } catch (error62) {
-      if (isMissing2(error62)) return seedGlossaryDocument();
+      if (isMissing2(error62)) return { ...seedGlossaryDocument(), storeId: this.storeId };
       throw error62;
     }
     try {
-      return parseGlossaryDocument(JSON.parse(text));
+      const migrated = migrateGlossaryDocumentIds(JSON.parse(text));
+      return { ...parseGlossaryDocument(migrated.value), storeId: this.storeId };
     } catch (error62) {
       if (error62 instanceof GlossaryCorruptError) throw error62;
       const quarantined = await this.quarantine();
@@ -24707,7 +24986,8 @@ var GlossaryStore = class {
       const next = parseGlossaryDocument({
         version: 1,
         revision: expectedRevision + 1,
-        entries: document.entries
+        entries: document.entries,
+        storeId: this.storeId
       });
       await this.write(next);
       return next;
@@ -24741,11 +25021,12 @@ var GlossaryStore = class {
       }
       let backup;
       try {
-        backup = parseGlossaryDocument(JSON.parse(text));
+        const migrated = migrateGlossaryDocumentIds(JSON.parse(text));
+        backup = parseGlossaryDocument(migrated.value);
       } catch (error62) {
         throw new GlossaryValidationError("glossary backup is invalid", { cause: error62 });
       }
-      const restored = { ...backup, revision: backup.revision + 1 };
+      const restored = { ...backup, revision: backup.revision + 1, storeId: this.storeId };
       await this.write(restored);
       return restored;
     });
@@ -24755,7 +25036,7 @@ var GlossaryStore = class {
   async write(document) {
     await mkdir2(this.root, { recursive: true, mode: 448 });
     await this.existingBackup();
-    const temporary = join2(this.root, `.${GLOSSARY_FILE}.${process.pid}.${randomUUID()}.tmp`);
+    const temporary = join2(this.root, `.${GLOSSARY_FILE}.${process.pid}.${randomUUID2()}.tmp`);
     try {
       const handle = await open3(temporary, "wx", 384);
       try {

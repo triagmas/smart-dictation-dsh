@@ -60,3 +60,21 @@ describe('decodeWav', () => {
     expect(() => decodeWav(truncated)).toThrow(/odd|data/i)
   })
 })
+
+describe('decodeWav duration cap', () => {
+  it('rejects more than 120 seconds of samples before allocating a Float32Array', () => {
+    const tooLong = pcm16(new Array(120 * 16000 + 1).fill(0))
+    expect(() => decodeWav(tooLong)).toThrow(/too long|120|exceeds/iu)
+  })
+
+  it('accepts exactly 120 seconds', () => {
+    const limit = pcm16(new Array(120 * 16000).fill(0))
+    expect(decodeWav(limit).samples).toHaveLength(120 * 16000)
+  })
+
+  it('rejects malformed headers before reading samples', () => {
+    expect(() => decodeWav(new Uint8Array(10))).toThrow(/RIFF|WAVE|truncated/i)
+    const trunc = pcm16([1, 2]).subarray(0, 44)
+    expect(() => decodeWav(trunc)).toThrow(/truncated|missing/u)
+  })
+})

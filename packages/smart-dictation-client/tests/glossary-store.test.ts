@@ -140,3 +140,58 @@ describe('GlossaryController concurrent updates', () => {
     expect(server.revision).toBe(3)
   })
 })
+
+describe('ClientGlossaryStore cache scope', () => {
+  it('does not migrate a cache from another Host store id over a fresh seed', async () => {
+    const cached = { ...filled, storeId: 'store-a' }
+    const cache = storage({ [GLOSSARY_CACHE_KEY]: JSON.stringify({ document: cached, savedAt: 1 }) })
+    const replace = vi.fn(async ({ document }: { document: GlossaryDocument }) => ({ ...document, revision: 1 }))
+    const seed: GlossaryDocument = { ...empty, origin: 'seed', storeId: 'store-b' }
+    const subject = new ClientGlossaryStore({ remote: remote({ read: vi.fn(async () => seed), replace }), storage: cache })
+    const result = await subject.load()
+    expect(replace).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ origin: 'host', migrated: false })
+    expect(JSON.parse(cache.data.get(GLOSSARY_CACHE_KEY)!).document).toMatchObject({ storeId: 'store-b', revision: 0 })
+  })
+
+  it('does not merge a legacy cache without store id into a named Host store', async () => {
+    const cache = storage({ [GLOSSARY_CACHE_KEY]: JSON.stringify({ document: filled, savedAt: 1 }) })
+    const replace = vi.fn(async ({ document }: { document: GlossaryDocument }) => ({ ...document, revision: 1 }))
+    const seed: GlossaryDocument = { ...empty, origin: 'seed', storeId: 'store-b' }
+    const subject = new ClientGlossaryStore({ remote: remote({ read: vi.fn(async () => seed), replace }), storage: cache })
+    const result = await subject.load()
+    expect(replace).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ origin: 'host', migrated: false })
+    expect(JSON.parse(cache.data.get(GLOSSARY_CACHE_KEY)!).document).toMatchObject({ storeId: 'store-b', revision: 0 })
+  })
+
+  it('migrates a cache when the Host store id matches', async () => {
+    const cached = { ...filled, storeId: 'store-a' }
+    const cache = storage({ [GLOSSARY_CACHE_KEY]: JSON.stringify({ document: cached, savedAt: 1 }) })
+    const replace = vi.fn(async ({ document }: { document: GlossaryDocument }) => ({ ...document, revision: 1 }))
+    const seed: GlossaryDocument = { ...empty, origin: 'seed', storeId: 'store-a' }
+    const subject = new ClientGlossaryStore({ remote: remote({ read: vi.fn(async () => seed), replace }), storage: cache })
+    const result = await subject.load()
+    expect(replace).toHaveBeenCalledWith({ document: cached, expectedRevision: 0 })
+    expect(result).toMatchObject({ origin: 'host', migrated: true })
+  })
+
+  it('repairs duplicate ids when reading a legacy cache', async () => {
+    const legacy = {
+      version: 1,
+      revision: 2,
+      entries: [
+        { ...entry, id: 'c', canonical: 'C++', variants: ['си плюс плюс'] },
+        { ...entry, id: 'c', canonical: 'C#', variants: ['си шарп'] }
+      ]
+    }
+    const cache = storage({ [GLOSSARY_CACHE_KEY]: JSON.stringify({ document: legacy, savedAt: 1 }) })
+    const subject = new ClientGlossaryStore({
+      remote: remote({ read: vi.fn(async () => { throw new Error('offline') }) }),
+      storage: cache
+    })
+    const result = await subject.load()
+    expect(result.document.entries.map((item) => item.canonical)).toEqual(['C++', 'C#'])
+    expect(new Set(result.document.entries.map((item) => item.id)).size).toBe(2)
+  })
+})

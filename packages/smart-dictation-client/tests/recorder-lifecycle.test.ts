@@ -24,6 +24,7 @@ class FakeContext {
 
 class FakeRecorder {
   static failStop = false
+  static suppressStop = false
   state = 'inactive'
   mimeType = 'audio/webm'
   ondataavailable: ((event: { data: Blob }) => void) | undefined
@@ -38,7 +39,7 @@ class FakeRecorder {
   stop(): void {
     if (FakeRecorder.failStop) throw new Error('device disappeared')
     this.state = 'inactive'
-    this.onstop?.()
+    if (!FakeRecorder.suppressStop) this.onstop?.()
   }
 }
 
@@ -46,6 +47,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   FakeContext.instances = []
   FakeRecorder.failStop = false
+  FakeRecorder.suppressStop = false
 })
 
 function install(getUserMedia: () => Promise<FakeStream>): void {
@@ -91,5 +93,44 @@ describe('DictationRecorder lifecycle', () => {
 
     await expect(subject.stop()).rejects.toThrow(/device disappeared/u)
     expect(stream.tracks[0]!.stopped).toBe(true)
+  })
+})
+
+describe('DictationRecorder bounded stop and retention', () => {
+  it('rejects and releases the microphone when MediaRecorder never fires onstop', async () => {
+    const stream = fakeStream()
+    install(async () => stream)
+    const subject = new DictationRecorder({ stopTimeoutMs: 20 })
+    await subject.start()
+    FakeRecorder.suppressStop = true
+
+    await expect(subject.stop()).rejects.toThrow(/timed out/u)
+    expect(stream.tracks[0]!.stopped).toBe(true)
+  })
+
+  it('trims captured audio to the requested maximum duration', async () => {
+    const stream = fakeStream()
+    install(async () => stream)
+    const subject = new DictationRecorder()
+    await subject.start()
+    const context = FakeContext.instances[0]!
+    const samples = new Float32Array(121 * 16_000)
+    context.decode.mockImplementationOnce(async () => ({
+      numberOfChannels: 1, length: samples.length, sampleRate: 16_000, getChannelData: () => samples
+    }))
+
+    const wav = await subject.stop(120)
+    const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength)
+    expect(view.getUint32(40, true)).toBe(120 * 16_000 * 2)
+    expect(wav.byteLength).toBe(44 + 120 * 16_000 * 2)
+  })
+
+  it('notifies the owner once when disposed, including repeated disposal', async () => {
+    install(async () => fakeStream())
+    const onDispose = vi.fn()
+    const subject = new DictationRecorder({ onDispose })
+    await subject.dispose()
+    await subject.dispose()
+    expect(onDispose).toHaveBeenCalledOnce()
   })
 })

@@ -66,6 +66,80 @@ function setup() {
 }
 
 describe('client registration', () => {
+
+  it('filters the shared catalog to the two local providers only', async () => {
+    const { context, registrations } = setup()
+    context.remote.speech.catalog.mockResolvedValue({
+      ok: true,
+      value: {
+        providers: [
+          { id: 'cloud-synthetic', name: 'Cloud', languages: ['ru', 'en'], preparation: { phase: 'ready' } },
+          { id: 'gigaam-local', name: 'GigaAM', languages: ['ru', 'en', 'auto'], preparation: { phase: 'ready' } },
+          { id: 'tinyasr-local', name: 'TinyASR', languages: ['ru', 'en', 'auto'], preparation: { phase: 'unprepared' } }
+        ]
+      }
+    })
+    const dispose = await apply(context as never)
+    const actions = registrations.find((item) => item.name === 'settings.section')?.inject?.() as {
+      speechModels(): Promise<Array<{ id: string; languages: string[] }>>
+      prepareModel(id: string): Promise<void>
+    }
+    const models = await actions.speechModels()
+    expect(models.map((item) => item.id)).toEqual(['gigaam-local', 'tinyasr-local'])
+    expect(models[0]!.languages).toEqual(['ru'])
+    await expect(actions.prepareModel('cloud-synthetic')).rejects.toThrow(/локальный/iu)
+    expect(context.remote.speech.prepare).not.toHaveBeenCalled()
+    await dispose()
+  })
+
+  it('refuses to transcribe with a remote or unsupported request before calling the Host', async () => {
+    const { context, registrations } = setup()
+    context.remote.speech.catalog.mockResolvedValue({
+      ok: true,
+      value: {
+        providers: [
+          { id: 'cloud-synthetic', name: 'Cloud', languages: ['ru', 'en'], preparation: { phase: 'ready' } },
+          { id: 'gigaam-local', name: 'GigaAM', languages: ['ru', 'auto'], preparation: { phase: 'ready' } },
+          { id: 'tinyasr-local', name: 'TinyASR', languages: ['ru', 'en', 'auto'], preparation: { phase: 'ready' } }
+        ]
+      }
+    })
+    const dispose = await apply(context as never)
+    const actions = registrations.find((item) => item.name === 'conversation.input.activity')?.inject?.() as {
+      transcribe(request: { audioBase64: string; providerId?: string; language?: string }): Promise<{ ok: boolean }>
+    }
+    const remote = context.remote.speech.transcribe
+    await expect(actions.transcribe({ audioBase64: 'AQID', providerId: 'cloud-synthetic', language: 'ru' }))
+      .resolves.toMatchObject({ ok: false })
+    await expect(actions.transcribe({ audioBase64: 'AQID', providerId: 'gigaam-local', language: 'en' }))
+      .resolves.toMatchObject({ ok: false })
+    expect(remote).not.toHaveBeenCalled()
+
+    remote.mockResolvedValueOnce({ ok: true, value: { text: 'hello' } })
+    await expect(actions.transcribe({ audioBase64: 'AQID', providerId: 'tinyasr-local', language: 'en' }))
+      .resolves.toMatchObject({ ok: true })
+    expect(remote).toHaveBeenCalledWith(
+      { audioBase64: 'AQID', providerId: 'tinyasr-local', language: 'en' },
+      undefined
+    )
+    remote.mockClear()
+
+    context.remote.speech.catalog.mockResolvedValue({
+      ok: false, error: { message: 'catalog unavailable' }
+    } as never)
+    await expect(actions.transcribe({ audioBase64: 'AQID', providerId: 'gigaam-local', language: 'ru' }))
+      .resolves.toMatchObject({ ok: false })
+    expect(remote).not.toHaveBeenCalled()
+
+    context.remote.speech.catalog.mockResolvedValue({
+      ok: true,
+      value: { providers: [{ id: 'cloud-synthetic', name: 'Cloud', languages: ['ru'], preparation: { phase: 'ready' } }] }
+    })
+    await expect(actions.transcribe({ audioBase64: 'AQID', providerId: 'gigaam-local', language: 'ru' }))
+      .resolves.toMatchObject({ ok: false })
+    expect(remote).not.toHaveBeenCalled()
+    await dispose()
+  })
   it('adds a Smart Dictation page to Settings', async () => {
     const { context, registrations, injected, services } = setup()
     const dispose = await apply(context as never)

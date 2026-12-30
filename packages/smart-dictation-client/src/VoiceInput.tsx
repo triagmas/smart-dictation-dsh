@@ -11,6 +11,7 @@ export interface VoiceInputActions {
   glossary?: () => readonly GlossaryEntry[]
   glossarySource?: () => string
   selection?: () => { providerId?: string; language?: string }
+  postprocess?: () => boolean
 }
 
 export type UseInput = (selector: (state: DraftStateLike) => DraftStateLike) => DraftStateLike
@@ -176,7 +177,7 @@ function VoiceInputWithInput(props: VoiceInputProps & { useInput: UseInput }) {
 
 /** Toolbar activity: record, stop, retry; insertion is always explicit. */
 function VoiceInputBody({
-  sessionId, inputActions, locked, createRecording, transcribe, glossary, glossarySource, selection, input, learning
+  sessionId, inputActions, locked, createRecording, transcribe, glossary, glossarySource, selection, postprocess, input, learning
 }: VoiceInputProps) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [message, setMessage] = useState('')
@@ -189,6 +190,9 @@ function VoiceInputBody({
   const meter = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
   const generation = useRef(0)
   const revision = useRef<number | undefined>(undefined)
+  const runSession = useRef(sessionId)
+  const sessionRef = useRef(sessionId)
+  sessionRef.current = sessionId
   const finishRef = useRef<(() => Promise<void>) | undefined>(undefined)
 
   useEffect(() => {
@@ -198,8 +202,8 @@ function VoiceInputBody({
   }, [learning])
 
   useEffect(() => {
-    if (input !== undefined) learning?.observe(input)
-  }, [input, learning])
+    if (input !== undefined) learning?.observe(input, sessionId)
+  }, [input, learning, sessionId])
 
   const clearTimers = useCallback(() => {
     if (timer.current) clearTimeout(timer.current)
@@ -213,7 +217,8 @@ function VoiceInputBody({
     learning.recordDictation({
       raw: outcome.raw, clean: outcome.text,
       ...revision.current === undefined ? {} : { draftRev: revision.current },
-      sessionId
+      sessionId,
+      insertion: outcome.insertion
     })
   }, [learning, sessionId])
 
@@ -231,8 +236,14 @@ function VoiceInputBody({
   }, [clearTimers])
 
   useEffect(() => {
+    generation.current++
+    clearTimers()
+    abort.current?.abort()
+    controller.current?.cancel()
+    abort.current = undefined
     setPhase('idle')
     setMessage('')
+    setLevel(0)
     void recording.current?.dispose()
     recording.current = undefined
     const escape = (event: KeyboardEvent) => {
@@ -244,6 +255,7 @@ function VoiceInputBody({
       generation.current++
       clearTimers()
       abort.current?.abort()
+      controller.current?.cancel()
       void recording.current?.dispose()
       recording.current = undefined
     }
@@ -254,13 +266,15 @@ function VoiceInputBody({
     const dictation = controller.current
     if (!active || !dictation || phase !== 'recording') return
     const run = generation.current
+    const runFor = runSession.current
+    const sameRun = () => run === generation.current && runFor === sessionRef.current
     clearTimers()
     setPhase('transcribing')
     try {
-      const wav = await active.stop()
-      if (run !== generation.current) return
+      const wav = await active.stop(MAX_SECONDS)
+      if (!sameRun()) return
       const outcome = await dictation.insert(wav, abort.current?.signal)
-      if (run !== generation.current) return
+      if (!sameRun()) return
       remember(outcome)
       if (outcome.status === 'inserted') {
         setPhase('idle')
@@ -297,14 +311,19 @@ function VoiceInputBody({
     recording.current = undefined
     void previous?.dispose()
     const run = ++generation.current
+    const runFor = sessionId
+    runSession.current = runFor
+    controller.current?.cancel()
     const dictation = new DictationController({
       insert: inputActions,
       transcribe,
       ...glossary === undefined ? {} : { glossary },
       ...glossarySource === undefined ? {} : { glossarySource },
-      ...selection === undefined ? {} : { selection }
+      ...selection === undefined ? {} : { selection },
+      ...postprocess === undefined ? {} : { postprocess },
+      draft: () => input?.draft ?? ''
     })
-    dictation.begin()
+    dictation.begin(input?.draft)
     revision.current = dictation.spanRevision
     const active = createRecording()
     controller.current = dictation
@@ -312,13 +331,14 @@ function VoiceInputBody({
     abort.current = new AbortController()
     setMessage('')
     setPhase('requesting')
+    const sameRun = () => run === generation.current && runFor === sessionRef.current
     try {
       await active.start((error) => {
-        if (run !== generation.current) return
+        if (!sameRun()) return
         setMessage(error.message)
         setPhase('failed')
       })
-      if (run !== generation.current) {
+      if (!sameRun()) {
         await active.dispose()
         return
       }
@@ -329,16 +349,16 @@ function VoiceInputBody({
       timer.current = setTimeout(() => { void finishRef.current?.() }, MAX_SECONDS * 1000)
     } catch (error) {
       await active.dispose()
-      if (run === generation.current) {
+      if (sameRun()) {
         recording.current = undefined
         setMessage(error instanceof Error ? error.message : 'Микрофон недоступен.')
         setPhase('failed')
       }
     }
-  }, [locked, phase, inputActions, transcribe, glossary, glossarySource, selection, createRecording, finish])
+  }, [locked, phase, inputActions, transcribe, glossary, glossarySource, selection, postprocess, createRecording, finish, input?.draft, sessionId])
 
   const retry = () => {
-    const outcome = controller.current?.retry()
+    const outcome = controller.current?.retry(input?.draft)
     if (outcome?.status === 'inserted') {
       remember(outcome)
       setMessage('')

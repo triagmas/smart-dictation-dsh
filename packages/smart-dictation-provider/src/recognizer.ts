@@ -76,10 +76,15 @@ export class GigaAmRecognizer {
     const ort = options.ort ?? await loadOrt()
     const vocab = parseVocab(await readFile(paths.vocab, 'utf8'))
     const sessionOptions = { intraOpNumThreads: threads, interOpNumThreads: 1 }
-    const [preprocessor, acoustic] = await Promise.all([
-      ort.InferenceSession.create(paths.preprocessor, sessionOptions),
-      ort.InferenceSession.create(paths.acoustic, sessionOptions)
-    ])
+    const preprocessor = await ort.InferenceSession.create(paths.preprocessor, sessionOptions)
+    let acoustic: OrtSessionLike
+    try {
+      acoustic = await ort.InferenceSession.create(paths.acoustic, sessionOptions)
+    } catch (error) {
+      // Do not leak the first native session when the second one fails.
+      try { await preprocessor.release?.() } catch { /* best-effort cleanup */ }
+      throw error
+    }
     return new GigaAmRecognizer(
       ort,
       preprocessor,
@@ -93,7 +98,7 @@ export class GigaAmRecognizer {
     if (this.closed) throw new Error('recognizer is closed')
     signal?.throwIfAborted()
 
-    const { samples } = decodeWav(wav)
+    const { samples } = decodeWav(wav, MAX_AUDIO_SECONDS * 16_000)
     if (samples.length === 0) throw new Error('empty audio')
     if (samples.length > MAX_AUDIO_SECONDS * 16_000) throw new Error('audio is too long')
     const waveforms = new this.ort.Tensor('float32', samples, [1, samples.length])

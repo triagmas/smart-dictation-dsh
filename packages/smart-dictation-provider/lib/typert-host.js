@@ -19883,8 +19883,12 @@ var glossaryDocumentSchema = external_exports.object({
   version: external_exports.literal(1),
   revision: external_exports.number().int().nonnegative(),
   entries: external_exports.array(glossaryEntrySchema).max(5e3),
-  origin: external_exports.literal("seed").optional()
-});
+  origin: external_exports.literal("seed").optional(),
+  storeId: external_exports.string().min(1).optional()
+}).refine(
+  (document) => new Set(document.entries.map((entry) => entry.id)).size === document.entries.length,
+  { message: "entry ids must be unique", path: ["entries"] }
+);
 var glossaryReplaceRequestSchema = external_exports.object({
   document: glossaryDocumentSchema,
   expectedRevision: external_exports.number().int().nonnegative()

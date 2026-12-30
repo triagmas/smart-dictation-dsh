@@ -26,7 +26,7 @@ describe('DictationController', () => {
     subject.begin()
     await expect(subject.insert(wav)).resolves.toMatchObject({ status: 'inserted', text: 'привет' })
     expect(calls).toEqual(['capture', 'insert:привет:7'])
-    expect(transcribe).toHaveBeenCalledWith({ audioBase64: 'AQID', language: 'ru' }, undefined)
+    expect(transcribe).toHaveBeenCalledWith({ audioBase64: 'AQID', language: 'ru', providerId: 'gigaam-local' }, undefined)
   })
 
   it('sends the selected provider and language with the recording', async () => {

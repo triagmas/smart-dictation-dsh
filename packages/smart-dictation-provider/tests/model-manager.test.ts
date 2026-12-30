@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -60,7 +60,7 @@ async function manager(base: string, overrideModelSha?: string): Promise<ModelMa
 }
 
 afterEach(async () => {
-  await new Promise<void>((resolve) => server ? server.close(() => resolve()) : resolve())
+  await new Promise<void>((resolve) => server ? (server.closeAllConnections?.(), server.close(() => resolve())) : resolve())
   server = undefined
   requests = 0
   if (root) await rm(root, { recursive: true, force: true })
@@ -79,6 +79,9 @@ describe('ModelManager', () => {
     expect(subject.snapshot().state).toBe('ready')
     expect(await readFile(join(root!, 'model.onnx'))).toEqual(modelBytes)
     expect(existsSync(join(root!, 'model.onnx.part'))).toBe(false)
+    const names = await readdir(root!)
+    expect(names.some((name) => name.startsWith('model.onnx.part'))).toBe(false)
+    expect(names).not.toContain('.prepare.lock')
     expect(states.some((item) => item.state === 'checking' && item.step === 'verify')).toBe(true)
     expect(states.some((item) => item.state === 'downloading')).toBe(true)
     expect(states.at(-1)?.state).toBe('ready')
@@ -149,5 +152,59 @@ describe('ModelManager recovery', () => {
     expect(subject.snapshot().state).toBe('ready')
     expect(await readFile(join(root!, 'model.onnx'))).toEqual(modelBytes)
     expect(requests).toBeGreaterThan(0)
+  })
+})
+
+describe('ModelManager disk hygiene', () => {
+  it('uses unique exclusive .part files and cleans them on integrity failure', async () => {
+    const base = await startServer(40)
+    const first = await manager(base)
+    const second = new ModelManager({ root: root!, assets: assets(base), defaultSource: 'test' })
+    const jobs = [first.prepare({ downloadSource: 'test' }), second.prepare({ downloadSource: 'test' })]
+    await Promise.all(jobs)
+    expect(requests).toBe(2)
+    expect((await readdir(root!)).some((name) => name.includes('.part-'))).toBe(false)
+  })
+
+  it('retains only a bounded number of corrupt artifacts', async () => {
+    const base = await startServer()
+    const subject = await manager(base)
+    for (let index = 0; index < 5; index += 1) {
+      await writeFile(join(root!, 'model.onnx'), `corrupt-${index}`)
+      await subject.prepare({ downloadSource: 'test' })
+    }
+    const bad = (await readdir(root!)).filter((name) => name.startsWith('model.onnx.bad-'))
+    expect(bad.length).toBeGreaterThan(0)
+    expect(bad.length).toBeLessThanOrEqual(3)
+    expect(await readFile(join(root!, 'model.onnx'))).toEqual(modelBytes)
+  })
+
+  it('times out a stalled download and removes its temporary file', async () => {
+    const base = await startServer(400)
+    root = await mkdtemp(join(tmpdir(), 'smart-dictation-model-timeout-'))
+    const subject = new ModelManager({
+      root,
+      assets: assets(base),
+      defaultSource: 'test',
+      downloadTimeoutMs: 50
+    })
+    await expect(subject.prepare({ downloadSource: 'test' })).rejects.toThrow(/timed out|network/i)
+    expect(subject.snapshot().state).toBe('failed')
+    expect(subject.snapshot().error?.kind).toBe('network')
+    const names = await readdir(root)
+    expect(names.some((name) => name.startsWith('model.onnx.part'))).toBe(false)
+    expect(names).not.toContain('.prepare.lock')
+  })
+})
+
+describe('ModelManager.verify', () => {
+  it('accepts intact ready files and rejects a file changed on disk', async () => {
+    const base = await startServer()
+    const subject = await manager(base)
+    await subject.prepare({ downloadSource: 'test' })
+    await expect(subject.verify()).resolves.toBeUndefined()
+
+    await writeFile(join(root!, 'model.onnx'), 'tampered-after-download')
+    await expect(subject.verify()).rejects.toThrow(/integrity check failed/u)
   })
 })

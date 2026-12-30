@@ -16,8 +16,12 @@ export const glossaryDocumentSchema = z.object({
   version: z.literal(1),
   revision: z.number().int().nonnegative(),
   entries: z.array(glossaryEntrySchema).max(5000),
-  origin: z.literal('seed').optional()
-})
+  origin: z.literal('seed').optional(),
+  storeId: z.string().min(1).optional()
+}).refine(
+  (document) => new Set(document.entries.map((entry) => entry.id)).size === document.entries.length,
+  { message: 'entry ids must be unique', path: ['entries'] }
+)
 
 export const glossaryReplaceRequestSchema = z.object({
   document: glossaryDocumentSchema,

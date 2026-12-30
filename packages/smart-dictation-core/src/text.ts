@@ -49,8 +49,10 @@ export function normalizePunctuation(text: string): string {
     .replace(/,\s*,+/gu, ',')
     .replace(/([,;:])\s*([.!?])/gu, '$2')
     .replace(/([.,!?;:])(?=\p{L})/gu, (match, punctuation: string, offset: number, source: string) => {
-      if (punctuation !== '.') return `${punctuation} `
       const previous = source[offset - 1] ?? ''
+      // Keep scope resolution and similar code tokens ("std::vector") intact.
+      if (punctuation === ':' && previous === ':') return match
+      if (punctuation !== '.') return `${punctuation} `
       const next = source[offset + 1] ?? ''
       // Keep decimals, initials, and abbreviations such as "3.14", "А.Б.", "т.е.".
       if (!/\p{Lu}/u.test(next) || /\p{Lu}/u.test(previous)) return match
@@ -74,11 +76,23 @@ function fillerPattern(filler: string): string {
 }
 
 /**
- * Words that are also ordinary sentence parts. They are removed only when the
- * punctuation marks them as parenthetical, never as a predicate:
- * "это значит, что" keeps the verb, while "это, значит, важно" drops it.
+ * Words that also carry meaning as ordinary sentence parts. They are removed
+ * only when punctuation marks them as parenthetical; without that evidence a
+ * leading occurrence is kept ("значит ли это", "скажем правду", "в общем случае").
+ * Only pure hesitation sounds may be dropped without surrounding punctuation.
  */
-const CONTEXTUAL_FILLERS = new Set(['значит', 'скажем', 'типа', 'собственно'])
+const CONTEXTUAL_FILLERS = new Set([
+  'как бы',
+  'в общем',
+  'это самое',
+  'так сказать',
+  'понимаешь',
+  'собственно',
+  'короче',
+  'значит',
+  'скажем',
+  'типа'
+])
 
 export function removeFillers(
   text: string,
@@ -100,23 +114,24 @@ export function removeFillers(
       '$1'
     )
     if (!CONTEXTUAL_FILLERS.has(filler.toLocaleLowerCase('ru-RU'))) {
-      // "... , ну" at the end or before sentence punctuation.
+      // Pure hesitation sounds can be dropped at a clause end or sentence start
+      // even without punctuation ("э-э ...").
       result = result.replace(
         new RegExp(`,?\\s*${boundaryBefore}(?:${phrase})${boundaryAfter}(?=\\s*[.,!?;:]|$)`, 'giu'),
         ''
       )
+      result = result.replace(
+        new RegExp(`^${boundaryBefore}(?:${phrase})(?=\\s|[.,!?;:]|$)`, 'giu'),
+        ''
+      )
     } else {
-      // "... , значит" after a comma at the end of a clause.
+      // A contextual word after a comma at the end of a clause may be a filler,
+      // but a leading occurrence without a comma is kept as meaningful speech.
       result = result.replace(
         new RegExp(`,\\s*${boundaryBefore}(?:${phrase})${boundaryAfter}(?=\\s*[.,!?;:]|$)`, 'giu'),
         ''
       )
     }
-    // Leading "ну ..." without the comma the ASR often omits.
-    result = result.replace(
-      new RegExp(`^${boundaryBefore}(?:${phrase})(?=\\s|[.,!?;:]|$)`, 'giu'),
-      ''
-    )
   }
 
   return result

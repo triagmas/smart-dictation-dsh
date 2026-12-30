@@ -1,4 +1,4 @@
-import { validateGlossaryDocument, type GlossaryDocument } from '@smart-dictation/core'
+import { migrateGlossaryDocumentIds, validateGlossaryDocument, type GlossaryDocument } from '@smart-dictation/core'
 
 export const GLOSSARY_CACHE_KEY = 'dsh.smart-dictation.glossary.cache.v1'
 
@@ -67,7 +67,10 @@ export class ClientGlossaryStore {
       }
     }
 
-    if (host.origin === 'seed' && host.revision === 0 && cached && cached.entries.length > 0) {
+    // A legacy cache without a storeId cannot prove which profile it came
+    // from, so it must not be merged into a Host that names its own store.
+    const cacheMatchesHost = cached !== undefined && cached.storeId === host.storeId
+    if (host.origin === 'seed' && host.revision === 0 && cached && cached.entries.length > 0 && cacheMatchesHost) {
       try {
         const migrated = await this.remote.replace({ document: cached, expectedRevision: 0 })
         this.persist(migrated)
@@ -106,8 +109,9 @@ export class ClientGlossaryStore {
     try {
       const parsed = JSON.parse(raw) as { document?: unknown } | GlossaryDocument
       const candidate = 'document' in parsed ? parsed.document : parsed
-      if (validateGlossaryDocument(candidate).length > 0) return undefined
-      return candidate as GlossaryDocument
+      const migrated = migrateGlossaryDocumentIds(candidate)
+      if (validateGlossaryDocument(migrated.value).length > 0) return undefined
+      return migrated.value as GlossaryDocument
     } catch {
       return undefined
     }

@@ -40,3 +40,31 @@ describe('contextual fillers', () => {
     expect(processTranscript('это, значит, важно', []).clean).toBe('это, важно')
   })
 })
+
+describe('conservative filler cleanup', () => {
+  it('keeps meaningful phrases that start with a contextual filler', () => {
+    expect(processTranscript('значит ли это что тест пройден', []).clean)
+      .toBe('значит ли это что тест пройден')
+    expect(processTranscript('скажем правду', []).clean).toBe('скажем правду')
+    expect(processTranscript('в общем случае это верно', []).clean)
+      .toBe('в общем случае это верно')
+    expect(processTranscript('типа данных не существует', []).clean)
+      .toBe('типа данных не существует')
+  })
+
+  it('still removes comma-delimited parenthetical fillers', () => {
+    expect(processTranscript('Мы, в общем, идём домой', []).clean).toBe('Мы, идём домой')
+    expect(processTranscript('Мы, скажем, идём домой', []).clean).toBe('Мы, идём домой')
+    expect(processTranscript('Мы, типа, идём домой', []).clean).toBe('Мы, идём домой')
+  })
+
+  it('still removes pure hesitation sounds at the start', () => {
+    expect(processTranscript('э-э надо посмотреть', []).clean).toBe('надо посмотреть')
+    expect(processTranscript('ну задеплой', []).clean).toBe('задеплой')
+  })
+
+  it('keeps code-like terms intact', () => {
+    const text = 'std::vector, C++, C#, foo_bar, up -d'
+    expect(processTranscript(text, []).clean).toBe(text)
+  })
+})

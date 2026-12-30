@@ -23,5 +23,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm vitest run
+      - run: pnpm --filter @triagmas/dsh-smart-dictation-provider build
+      - run: pnpm --filter @triagmas/dsh-smart-dictation-client build
+      - run: git diff --exit-code -- packages/smart-dictation-provider/lib packages/smart-dictation-client/lib
       - run: pnpm release:pack
       - run: pnpm release:verify

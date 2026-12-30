@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { access, copyFile, mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
-import type { GlossaryDocument } from '@smart-dictation/core'
+import { migrateGlossaryDocumentIds, type GlossaryDocument } from '@smart-dictation/core'
 import { parseGlossaryDocument } from './glossary-schema'
 import { seedGlossaryDocument } from './seed-glossary'
 
@@ -58,6 +58,7 @@ export class GlossaryStore {
   private readonly backup: string
   private readonly now: () => Date
   private readonly replaceFile: (from: string, to: string) => Promise<void>
+  private readonly storeId: string
   private tail: Promise<unknown> = Promise.resolve()
 
   constructor(options: GlossaryStoreOptions) {
@@ -67,6 +68,7 @@ export class GlossaryStore {
     this.backup = join(this.root, GLOSSARY_BACKUP)
     this.now = options.now ?? (() => new Date())
     this.replaceFile = options.rename ?? rename
+    this.storeId = createHash('sha256').update(this.root).digest('hex').slice(0, 24)
   }
 
   async read(): Promise<GlossaryDocument> {
@@ -74,11 +76,12 @@ export class GlossaryStore {
     try {
       text = await readFile(this.file, 'utf8')
     } catch (error) {
-      if (isMissing(error)) return seedGlossaryDocument()
+      if (isMissing(error)) return { ...seedGlossaryDocument(), storeId: this.storeId }
       throw error
     }
     try {
-      return parseGlossaryDocument(JSON.parse(text))
+      const migrated = migrateGlossaryDocumentIds(JSON.parse(text))
+      return { ...parseGlossaryDocument(migrated.value), storeId: this.storeId }
     } catch (error) {
       if (error instanceof GlossaryCorruptError) throw error
       const quarantined = await this.quarantine()
@@ -98,7 +101,8 @@ export class GlossaryStore {
       const next = parseGlossaryDocument({
         version: 1,
         revision: expectedRevision + 1,
-        entries: document.entries
+        entries: document.entries,
+        storeId: this.storeId
       })
       await this.write(next)
       return next
@@ -136,11 +140,12 @@ export class GlossaryStore {
       }
       let backup: GlossaryDocument
       try {
-        backup = parseGlossaryDocument(JSON.parse(text))
+        const migrated = migrateGlossaryDocumentIds(JSON.parse(text))
+        backup = parseGlossaryDocument(migrated.value)
       } catch (error) {
         throw new GlossaryValidationError('glossary backup is invalid', { cause: error })
       }
-      const restored: GlossaryDocument = { ...backup, revision: backup.revision + 1 }
+      const restored: GlossaryDocument = { ...backup, revision: backup.revision + 1, storeId: this.storeId }
       await this.write(restored)
       return restored
     })

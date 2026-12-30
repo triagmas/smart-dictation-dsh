@@ -15,7 +15,9 @@ export {
 export {
   MAX_ENTRIES,
   MAX_VARIANTS,
+  ensureUniqueGlossaryIds,
   mergeCandidate,
+  migrateGlossaryDocumentIds,
   validateGlossaryDocument,
   type GlossaryCandidate,
   type GlossaryDocument,

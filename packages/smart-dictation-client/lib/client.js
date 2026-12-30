@@ -40674,8 +40674,12 @@ ${content.join("\n")}
       version: external_exports2.literal(1),
       revision: external_exports2.number().int().nonnegative(),
       entries: external_exports2.array(glossaryEntrySchema).max(5e3),
-      origin: external_exports2.literal("seed").optional()
-    });
+      origin: external_exports2.literal("seed").optional(),
+      storeId: external_exports2.string().min(1).optional()
+    }).refine(
+      (document2) => new Set(document2.entries.map((entry) => entry.id)).size === document2.entries.length,
+      { message: "entry ids must be unique", path: ["entries"] }
+    );
     glossaryReplaceRequestSchema = external_exports2.object({
       document: glossaryDocumentSchema,
       expectedRevision: external_exports2.number().int().nonnegative()
@@ -40847,14 +40851,20 @@ var DictationRecorder = class {
     const recorder = this.recorder;
     const context = this.context;
     if (!recorder || !context) throw new Error("recording is not started");
-    if (maxDurationSeconds !== void 0) {
-      clearTimeout(this.durationTimer);
-      this.durationTimer = void 0;
-    }
+    const limitSeconds = maxDurationSeconds ?? 120;
+    this.clearTimers();
+    let stopTimer;
     try {
       const stopped = new Promise((resolve, reject) => {
         this.rejectStop = reject;
-        recorder.onstop = () => resolve();
+        stopTimer = setTimeout(() => {
+          reject(new Error("recording stop timed out"));
+        }, this.options.stopTimeoutMs ?? 5e3);
+        recorder.onstop = () => {
+          clearTimeout(stopTimer);
+          stopTimer = void 0;
+          resolve();
+        };
       });
       recorder.stop();
       await stopped;
@@ -40862,17 +40872,26 @@ var DictationRecorder = class {
       const decoded = await context.decodeAudioData(await blob.arrayBuffer());
       const mono = toMono(decoded);
       const resampled = resampleTo16k(mono, decoded.sampleRate);
-      return encodeWav(resampled);
+      const maxSamples = Math.max(0, Math.floor(limitSeconds * TARGET_SAMPLE_RATE));
+      return encodeWav(resampled.length > maxSamples ? resampled.subarray(0, maxSamples) : resampled);
     } finally {
+      clearTimeout(stopTimer);
+      if (recorder.state !== "inactive") {
+        try {
+          recorder.stop();
+        } catch {
+        }
+      }
       this.chunks = [];
       this.rejectStop = void 0;
       await this.cleanup();
     }
   }
   async dispose() {
+    const first = !this.disposed;
     this.disposed = true;
-    clearTimeout(this.durationTimer);
-    this.durationTimer = void 0;
+    if (first) this.options.onDispose?.();
+    this.clearTimers();
     if (this.recorder && this.recorder.state !== "inactive") {
       try {
         this.recorder.stop();
@@ -40884,6 +40903,10 @@ var DictationRecorder = class {
     this.rejectStop?.(new Error("recording disposed"));
     this.rejectStop = void 0;
     await this.cleanup();
+  }
+  clearTimers() {
+    clearTimeout(this.durationTimer);
+    this.durationTimer = void 0;
   }
   pickMimeType() {
     if (this.options.mimeType) return this.options.mimeType;
@@ -40942,8 +40965,9 @@ function normalizeSpacing(text) {
 }
 function normalizePunctuation(text) {
   return text.replace(/\s+([.,!?;:])/gu, "$1").replace(/,\s*,+/gu, ",").replace(/([,;:])\s*([.!?])/gu, "$2").replace(/([.,!?;:])(?=\p{L})/gu, (match, punctuation, offset, source) => {
-    if (punctuation !== ".") return `${punctuation} `;
     const previous = source[offset - 1] ?? "";
+    if (punctuation === ":" && previous === ":") return match;
+    if (punctuation !== ".") return `${punctuation} `;
     const next = source[offset + 1] ?? "";
     if (!/\p{Lu}/u.test(next) || /\p{Lu}/u.test(previous)) return match;
     return `${punctuation} `;
@@ -40955,7 +40979,18 @@ function escapeRegExp(value) {
 function fillerPattern(filler) {
   return filler.trim().split(/\s+/u).map(escapeRegExp).join("\\s+");
 }
-var CONTEXTUAL_FILLERS = /* @__PURE__ */ new Set(["\u0437\u043D\u0430\u0447\u0438\u0442", "\u0441\u043A\u0430\u0436\u0435\u043C", "\u0442\u0438\u043F\u0430", "\u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u043D\u043E"]);
+var CONTEXTUAL_FILLERS = /* @__PURE__ */ new Set([
+  "\u043A\u0430\u043A \u0431\u044B",
+  "\u0432 \u043E\u0431\u0449\u0435\u043C",
+  "\u044D\u0442\u043E \u0441\u0430\u043C\u043E\u0435",
+  "\u0442\u0430\u043A \u0441\u043A\u0430\u0437\u0430\u0442\u044C",
+  "\u043F\u043E\u043D\u0438\u043C\u0430\u0435\u0448\u044C",
+  "\u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u043D\u043E",
+  "\u043A\u043E\u0440\u043E\u0447\u0435",
+  "\u0437\u043D\u0430\u0447\u0438\u0442",
+  "\u0441\u043A\u0430\u0436\u0435\u043C",
+  "\u0442\u0438\u043F\u0430"
+]);
 function removeFillers(text, fillers = DEFAULT_FILLERS) {
   let result = text;
   const ordered = [...fillers].map((filler) => filler.trim()).filter((filler) => filler.length > 0).sort((left, right) => right.length - left.length);
@@ -40972,16 +41007,16 @@ function removeFillers(text, fillers = DEFAULT_FILLERS) {
         new RegExp(`,?\\s*${boundaryBefore}(?:${phrase})${boundaryAfter}(?=\\s*[.,!?;:]|$)`, "giu"),
         ""
       );
+      result = result.replace(
+        new RegExp(`^${boundaryBefore}(?:${phrase})(?=\\s|[.,!?;:]|$)`, "giu"),
+        ""
+      );
     } else {
       result = result.replace(
         new RegExp(`,\\s*${boundaryBefore}(?:${phrase})${boundaryAfter}(?=\\s*[.,!?;:]|$)`, "giu"),
         ""
       );
     }
-    result = result.replace(
-      new RegExp(`^${boundaryBefore}(?:${phrase})(?=\\s|[.,!?;:]|$)`, "giu"),
-      ""
-    );
   }
   return result;
 }
@@ -41106,6 +41141,55 @@ function slug(value) {
   const normalized = value.toLocaleLowerCase("ru-RU").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/gu, "");
   return normalized || "term";
 }
+function stableHash(value) {
+  let hash3 = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash3 ^= value.charCodeAt(index);
+    hash3 = Math.imul(hash3, 16777619);
+  }
+  return (hash3 >>> 0).toString(36);
+}
+function baseId(canonical) {
+  const normalized = canonical.trim().toLocaleLowerCase("ru-RU");
+  return `${slug(normalized)}-${stableHash(normalized)}`;
+}
+function uniqueId(canonical, used) {
+  const base = baseId(canonical);
+  if (!used.has(base)) return base;
+  for (let suffix = 2; ; suffix += 1) {
+    const candidate = `${base}-${suffix}`;
+    if (!used.has(candidate)) return candidate;
+  }
+}
+function ensureUniqueGlossaryIds(entries) {
+  const used = /* @__PURE__ */ new Set();
+  let changed = false;
+  const next = entries.map((entry) => {
+    const current2 = typeof entry.id === "string" ? entry.id : "";
+    if (current2.length > 0 && !used.has(current2)) {
+      used.add(current2);
+      return entry;
+    }
+    changed = true;
+    const canonical = typeof entry.canonical === "string" ? entry.canonical : "";
+    const id = uniqueId(canonical, used);
+    used.add(id);
+    return { ...entry, id };
+  });
+  return { entries: next, changed };
+}
+function migrateGlossaryDocumentIds(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { value, changed: false };
+  const document2 = value;
+  if (!Array.isArray(document2.entries)) return { value, changed: false };
+  if (document2.entries.some((entry) => !entry || typeof entry !== "object" || Array.isArray(entry))) {
+    return { value, changed: false };
+  }
+  const entries = document2.entries;
+  const { entries: migrated, changed } = ensureUniqueGlossaryIds(entries);
+  if (!changed) return { value, changed: false };
+  return { value: { ...value, entries: migrated }, changed: true };
+}
 function validateGlossaryDocument(value) {
   if (!value || typeof value !== "object") return ["document must be an object"];
   const document2 = value;
@@ -41119,12 +41203,19 @@ function validateGlossaryDocument(value) {
     return errors;
   }
   if (document2.entries.length > MAX_ENTRIES) errors.push(`entries must contain at most ${MAX_ENTRIES} items`);
+  const ids = /* @__PURE__ */ new Set();
   for (const entry of document2.entries) {
     if (!entry || typeof entry !== "object") {
       errors.push("each entry must be an object");
       continue;
     }
-    if (typeof entry.id !== "string" || entry.id.length === 0) errors.push("entry id is required");
+    if (typeof entry.id !== "string" || entry.id.length === 0) {
+      errors.push("entry id is required");
+    } else if (ids.has(entry.id)) {
+      errors.push(`duplicate entry id: ${entry.id}`);
+    } else {
+      ids.add(entry.id);
+    }
     if (typeof entry.canonical !== "string" || entry.canonical.trim().length === 0) {
       errors.push("entry canonical is required");
     }
@@ -41147,10 +41238,11 @@ function mergeCandidate(entries, candidate, now = (/* @__PURE__ */ new Date()).t
     throw new Error(`entries must contain at most ${MAX_ENTRIES} items`);
   }
   if (existingIndex === -1) {
+    const used = new Set(entries.map((entry) => entry.id));
     return [
       ...entries,
       {
-        id: slug(canonical),
+        id: uniqueId(canonical, used),
         canonical,
         variants,
         source: candidate.source ?? "learned",
@@ -41244,7 +41336,110 @@ function extractLearningCandidates(input3) {
   return [...candidates.values()];
 }
 
+// src/speech-selection.ts
+var LOCAL_SPEECH_PROVIDERS = {
+  "gigaam-local": ["ru", "auto"],
+  "tinyasr-local": ["ru", "en", "auto"]
+};
+var LOCAL_SPEECH_PROVIDER_IDS = Object.keys(LOCAL_SPEECH_PROVIDERS);
+var DEFAULT_SPEECH_SELECTION = {
+  providerId: "gigaam-local",
+  language: "ru"
+};
+var STORAGE_KEY = "dsh.smart-dictation.speech.v1";
+var current;
+function isLocalSpeechProviderId(value) {
+  return Object.hasOwn(LOCAL_SPEECH_PROVIDERS, value);
+}
+function providerAcceptsLanguage(providerId, language) {
+  return isLocalSpeechProviderId(providerId) && LOCAL_SPEECH_PROVIDERS[providerId].includes(language);
+}
+function valid(value) {
+  if (typeof value !== "object" || value === null) return false;
+  const record3 = value;
+  return typeof record3.providerId === "string" && typeof record3.language === "string" && providerAcceptsLanguage(record3.providerId, record3.language);
+}
+function stored() {
+  try {
+    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
+    if (!raw) return void 0;
+    const parsed = JSON.parse(raw);
+    return valid(parsed) ? parsed : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function getSpeechSelection() {
+  if (current && valid(current)) return current;
+  const saved = stored();
+  current = saved ? { ...saved } : { ...DEFAULT_SPEECH_SELECTION };
+  return current;
+}
+function setSpeechSelection(selection) {
+  if (!valid(selection)) return false;
+  current = { providerId: selection.providerId, language: selection.language };
+  try {
+    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(current));
+  } catch {
+  }
+  return true;
+}
+function filterLocalProviders(providers) {
+  const local = [];
+  for (const provider of providers) {
+    if (!isLocalSpeechProviderId(provider.id)) continue;
+    const supported = LOCAL_SPEECH_PROVIDERS[provider.id];
+    const languages = provider.languages.filter((language) => supported.includes(language));
+    if (languages.length === 0) continue;
+    local.push({ ...provider, languages });
+  }
+  return local;
+}
+function resolveLocalSpeechRequest(providers, request, fallback = getSpeechSelection()) {
+  const local = filterLocalProviders(providers);
+  if (local.length === 0) {
+    return { ok: false, message: "\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0435 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u044B Smart Dictation \u043D\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D\u044B." };
+  }
+  const providerId = request.providerId ?? fallback.providerId;
+  if (!isLocalSpeechProviderId(providerId)) {
+    return { ok: false, message: `\u041F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440 ${providerId} \u043D\u0435 \u0432\u0445\u043E\u0434\u0438\u0442 \u0432 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u043D\u0430\u0431\u043E\u0440 Smart Dictation.` };
+  }
+  const provider = local.find((item) => item.id === providerId);
+  if (!provider) {
+    return { ok: false, message: `\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440 ${providerId} \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D.` };
+  }
+  const language = request.language ?? fallback.language;
+  if (!providerAcceptsLanguage(providerId, language) || !provider.languages.includes(language)) {
+    return { ok: false, message: `\u042F\u0437\u044B\u043A ${language} \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u043E\u043C ${providerId}.` };
+  }
+  return { ok: true, providerId, language };
+}
+function reconcileSpeechSelection(providers) {
+  const local = filterLocalProviders(providers);
+  if (local.length === 0) return false;
+  const selected = getSpeechSelection();
+  let provider = local.find((item) => item.id === selected.providerId);
+  if (!provider) {
+    provider = local.find((item) => item.id === DEFAULT_SPEECH_SELECTION.providerId) ?? local[0];
+  }
+  if (!provider) return false;
+  const offered = provider.languages.filter((language2) => language2 !== "auto");
+  const language = provider.languages.includes(selected.language) ? selected.language : offered[0] ?? provider.languages[0] ?? "auto";
+  if (provider.id === selected.providerId && language === selected.language) return false;
+  setSpeechSelection({ providerId: provider.id, language });
+  return true;
+}
+
 // src/dictation.ts
+function insertionForSpan(span, draftBefore) {
+  const value = typeof span === "object" && span !== null ? span : {};
+  return {
+    draftBefore,
+    start: typeof value.start === "number" ? value.start : 0,
+    end: typeof value.end === "number" ? value.end : 0,
+    ...typeof value.draftRev === "number" ? { draftRev: value.draftRev } : {}
+  };
+}
 var DictationController = class {
   constructor(options) {
     __publicField(this, "insertActions");
@@ -41252,8 +41447,11 @@ var DictationController = class {
     __publicField(this, "glossaryEntries");
     __publicField(this, "source");
     __publicField(this, "selected");
+    __publicField(this, "draft");
+    __publicField(this, "postprocess");
     __publicField(this, "span");
     __publicField(this, "hasSpan", false);
+    __publicField(this, "draftBefore", "");
     __publicField(this, "pendingText", "");
     __publicField(this, "pendingOutcome");
     __publicField(this, "cancelled", false);
@@ -41262,6 +41460,8 @@ var DictationController = class {
     this.glossaryEntries = options.glossary ?? (() => []);
     this.source = options.glossarySource ?? (() => "empty");
     this.selected = options.selection ?? (() => ({}));
+    this.draft = options.draft;
+    this.postprocess = options.postprocess;
   }
   get pending() {
     return this.pendingText;
@@ -41272,8 +41472,9 @@ var DictationController = class {
     const revision = this.span.draftRev;
     return typeof revision === "number" ? revision : void 0;
   }
-  begin() {
+  begin(draft) {
     this.cancelled = false;
+    this.draftBefore = draft ?? this.draft?.() ?? "";
     this.span = this.insertActions.captureInsertion();
     this.hasSpan = true;
   }
@@ -41283,28 +41484,38 @@ var DictationController = class {
     this.pendingOutcome = void 0;
     this.span = void 0;
     this.hasSpan = false;
+    this.draftBefore = "";
   }
   async insert(wav, signal) {
-    if (this.cancelled) return { status: "cancelled" };
+    if (this.cancelled || signal?.aborted) return { status: "cancelled" };
     if (!this.hasSpan) this.begin();
     const selection = this.selected();
+    const providerId = selection.providerId ?? DEFAULT_SPEECH_SELECTION.providerId;
+    const language = selection.language ?? DEFAULT_SPEECH_SELECTION.language;
+    if (!isLocalSpeechProviderId(providerId) || !providerAcceptsLanguage(providerId, language)) {
+      return { status: "failed", message: `\u041D\u0435\u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440 \u0438\u043B\u0438 \u044F\u0437\u044B\u043A: ${providerId}/${language}.` };
+    }
     const result = await this.transcribeSpeech({
       audioBase64: base64Wav(wav),
-      language: selection.language ?? "ru",
-      ...selection.providerId === void 0 ? {} : { providerId: selection.providerId }
+      language,
+      providerId
     }, signal);
-    if (this.cancelled) return { status: "cancelled" };
+    if (this.cancelled || signal?.aborted) return { status: "cancelled" };
     if (!result.ok) return { status: "failed", message: result.error.message };
-    const processed = processTranscript(result.value.text, this.glossaryEntries());
+    const raw = result.value.text;
+    const processed = this.postprocess?.() === false ? { raw, clean: raw.trim(), changes: [] } : processTranscript(raw, this.glossaryEntries());
     const text = processed.clean.trim();
     const fingerprint = {
-      raw: processed.raw,
+      raw,
       changes: processed.changes,
       replacements: processed.changes.filter((change) => change.kind === "glossary").length,
       dictionarySource: this.source()
     };
     if (text === "") return { status: "empty" };
-    if (!this.insertActions.insertText(text, this.span)) {
+    if (this.cancelled || signal?.aborted) return { status: "cancelled" };
+    const span = this.span;
+    const insertion = insertionForSpan(span, this.draftBefore);
+    if (!this.insertActions.insertText(text, span)) {
       this.pendingText = text;
       this.pendingOutcome = { status: "pending", text, ...fingerprint };
       this.span = void 0;
@@ -41313,18 +41524,21 @@ var DictationController = class {
     }
     this.span = void 0;
     this.hasSpan = false;
-    return { status: "inserted", text, ...fingerprint };
+    return { status: "inserted", text, ...fingerprint, insertion };
   }
-  retry() {
+  retry(draft) {
     const pending = this.pendingOutcome;
     if (pending === void 0) return void 0;
     const span = this.insertActions.captureInsertion();
+    const draftBefore = draft ?? this.draft?.() ?? "";
     if (!this.insertActions.insertText(pending.text, span)) return void 0;
+    const insertion = insertionForSpan(span, draftBefore);
     this.pendingText = "";
     this.pendingOutcome = void 0;
     this.span = void 0;
     this.hasSpan = false;
-    return { ...pending, status: "inserted" };
+    this.draftBefore = draftBefore;
+    return { ...pending, status: "inserted", insertion };
   }
 };
 
@@ -41563,6 +41777,7 @@ function VoiceInputBody({
   glossary,
   glossarySource,
   selection,
+  postprocess,
   input: input3,
   learning
 }) {
@@ -41577,6 +41792,9 @@ function VoiceInputBody({
   const meter = (0, import_react2.useRef)(void 0);
   const generation = (0, import_react2.useRef)(0);
   const revision = (0, import_react2.useRef)(void 0);
+  const runSession = (0, import_react2.useRef)(sessionId);
+  const sessionRef = (0, import_react2.useRef)(sessionId);
+  sessionRef.current = sessionId;
   const finishRef = (0, import_react2.useRef)(void 0);
   (0, import_react2.useEffect)(() => {
     if (learning === void 0) return;
@@ -41584,8 +41802,8 @@ function VoiceInputBody({
     return learning.subscribe(() => setCard(learning.current));
   }, [learning]);
   (0, import_react2.useEffect)(() => {
-    if (input3 !== void 0) learning?.observe(input3);
-  }, [input3, learning]);
+    if (input3 !== void 0) learning?.observe(input3, sessionId);
+  }, [input3, learning, sessionId]);
   const clearTimers = (0, import_react2.useCallback)(() => {
     if (timer.current) clearTimeout(timer.current);
     if (meter.current) clearInterval(meter.current);
@@ -41598,7 +41816,8 @@ function VoiceInputBody({
       raw: outcome.raw,
       clean: outcome.text,
       ...revision.current === void 0 ? {} : { draftRev: revision.current },
-      sessionId
+      sessionId,
+      insertion: outcome.insertion
     });
   }, [learning, sessionId]);
   const cancel = (0, import_react2.useCallback)(() => {
@@ -41614,8 +41833,14 @@ function VoiceInputBody({
     setLevel(0);
   }, [clearTimers]);
   (0, import_react2.useEffect)(() => {
+    generation.current++;
+    clearTimers();
+    abort.current?.abort();
+    controller.current?.cancel();
+    abort.current = void 0;
     setPhase("idle");
     setMessage("");
+    setLevel(0);
     void recording.current?.dispose();
     recording.current = void 0;
     const escape = (event) => {
@@ -41627,6 +41852,7 @@ function VoiceInputBody({
       generation.current++;
       clearTimers();
       abort.current?.abort();
+      controller.current?.cancel();
       void recording.current?.dispose();
       recording.current = void 0;
     };
@@ -41636,13 +41862,15 @@ function VoiceInputBody({
     const dictation = controller.current;
     if (!active || !dictation || phase !== "recording") return;
     const run = generation.current;
+    const runFor = runSession.current;
+    const sameRun = () => run === generation.current && runFor === sessionRef.current;
     clearTimers();
     setPhase("transcribing");
     try {
-      const wav = await active.stop();
-      if (run !== generation.current) return;
+      const wav = await active.stop(MAX_SECONDS);
+      if (!sameRun()) return;
       const outcome = await dictation.insert(wav, abort.current?.signal);
-      if (run !== generation.current) return;
+      if (!sameRun()) return;
       remember(outcome);
       if (outcome.status === "inserted") {
         setPhase("idle");
@@ -41676,14 +41904,19 @@ function VoiceInputBody({
     recording.current = void 0;
     void previous?.dispose();
     const run = ++generation.current;
+    const runFor = sessionId;
+    runSession.current = runFor;
+    controller.current?.cancel();
     const dictation = new DictationController({
       insert: inputActions,
       transcribe,
       ...glossary === void 0 ? {} : { glossary },
       ...glossarySource === void 0 ? {} : { glossarySource },
-      ...selection === void 0 ? {} : { selection }
+      ...selection === void 0 ? {} : { selection },
+      ...postprocess === void 0 ? {} : { postprocess },
+      draft: () => input3?.draft ?? ""
     });
-    dictation.begin();
+    dictation.begin(input3?.draft);
     revision.current = dictation.spanRevision;
     const active = createRecording();
     controller.current = dictation;
@@ -41691,13 +41924,14 @@ function VoiceInputBody({
     abort.current = new AbortController();
     setMessage("");
     setPhase("requesting");
+    const sameRun = () => run === generation.current && runFor === sessionRef.current;
     try {
       await active.start((error64) => {
-        if (run !== generation.current) return;
+        if (!sameRun()) return;
         setMessage(error64.message);
         setPhase("failed");
       });
-      if (run !== generation.current) {
+      if (!sameRun()) {
         await active.dispose();
         return;
       }
@@ -41708,15 +41942,15 @@ function VoiceInputBody({
       }, MAX_SECONDS * 1e3);
     } catch (error64) {
       await active.dispose();
-      if (run === generation.current) {
+      if (sameRun()) {
         recording.current = void 0;
         setMessage(error64 instanceof Error ? error64.message : "\u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D.");
         setPhase("failed");
       }
     }
-  }, [locked, phase, inputActions, transcribe, glossary, glossarySource, selection, createRecording, finish]);
+  }, [locked, phase, inputActions, transcribe, glossary, glossarySource, selection, postprocess, createRecording, finish, input3?.draft, sessionId]);
   const retry = () => {
-    const outcome = controller.current?.retry();
+    const outcome = controller.current?.retry(input3?.draft);
     if (outcome?.status === "inserted") {
       remember(outcome);
       setMessage("");
@@ -41757,6 +41991,7 @@ function VoiceInputBody({
 var import_react3 = require("react");
 var import_jsx_runtime3 = require("react/jsx-runtime");
 var LEARNING_ENABLED_KEY = "dsh.smart-dictation.learning.v1";
+var POSTPROCESS_ENABLED_KEY = "dsh.smart-dictation.postprocess.v1";
 function phaseView(model) {
   if (!model) return { label: "\u041D\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u0430", tone: "warn", detail: "\u0421\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u043C\u043E\u0434\u0435\u043B\u0438 \u043F\u043E\u043A\u0430 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E." };
   switch (model.phase) {
@@ -41827,6 +42062,13 @@ function Settings({ glossary, reloadGlossary, speechModels, prepareModel, speech
       return true;
     }
   });
+  const [postprocess, setPostprocess] = (0, import_react3.useState)(() => {
+    try {
+      return globalThis.localStorage?.getItem(POSTPROCESS_ENABLED_KEY) !== "false";
+    } catch {
+      return true;
+    }
+  });
   const file3 = (0, import_react3.useRef)(null);
   useSettingsStyle();
   (0, import_react3.useEffect)(() => {
@@ -41858,13 +42100,19 @@ function Settings({ glossary, reloadGlossary, speechModels, prepareModel, speech
     const next = models?.find((item) => item.id === providerId);
     const language = next?.languages.includes(activeSelection.language) ? activeSelection.language : next?.languages[0] ?? activeSelection.language;
     const value = { providerId, language };
+    if (setSpeechSelection2?.(value) === false) {
+      setNotice({ text: "\u042D\u0442\u043E\u0442 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440 \u0438\u043B\u0438 \u044F\u0437\u044B\u043A \u043D\u0435 \u0432\u0445\u043E\u0434\u0438\u0442 \u0432 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u043D\u0430\u0431\u043E\u0440 Smart Dictation.", kind: "error" });
+      return;
+    }
     setSelection(value);
-    setSpeechSelection2?.(value);
   };
   const selectLanguage = (language) => {
     const value = { ...activeSelection, language };
+    if (setSpeechSelection2?.(value) === false) {
+      setNotice({ text: "\u042D\u0442\u043E\u0442 \u044F\u0437\u044B\u043A \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E\u0439 \u043C\u043E\u0434\u0435\u043B\u044C\u044E.", kind: "error" });
+      return;
+    }
     setSelection(value);
-    setSpeechSelection2?.(value);
   };
   const entries = snapshot.document.entries;
   const filtered = (0, import_react3.useMemo)(() => {
@@ -41884,6 +42132,9 @@ function Settings({ glossary, reloadGlossary, speechModels, prepareModel, speech
       const next = await speechModels();
       setModels(next);
       const state = next.find((item) => item.id === providerId)?.preparation;
+      if (!next.some((item) => item.id === providerId)) {
+        throw new Error("\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D \u043D\u0430 Host.");
+      }
       if (state) {
         if (state.phase === "ready") return;
         if (state.phase === "failed") throw new Error(state.message ?? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u0438\u0442\u044C \u043C\u043E\u0434\u0435\u043B\u044C.");
@@ -41938,10 +42189,13 @@ function Settings({ glossary, reloadGlossary, speechModels, prepareModel, speech
     try {
       const parsed = JSON.parse(await selected.text());
       if (!Array.isArray(parsed.entries)) throw new Error("shape");
-      const errors = validateGlossaryDocument({ version: 1, revision: 0, entries: parsed.entries });
+      const migrated = migrateGlossaryDocumentIds({ version: 1, revision: 0, entries: parsed.entries });
+      const document2 = migrated.value;
+      if (!Array.isArray(document2.entries)) throw new Error("shape");
+      const errors = validateGlossaryDocument({ version: 1, revision: 0, entries: document2.entries });
       if (errors.length > 0) throw new Error("invalid");
-      await glossary.replaceEntries(parsed.entries);
-      setNotice({ text: `\u0418\u043C\u043F\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043E \u0442\u0435\u0440\u043C\u0438\u043D\u043E\u0432: ${parsed.entries.length}`, kind: "ok" });
+      await glossary.replaceEntries(document2.entries);
+      setNotice({ text: `\u0418\u043C\u043F\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043E \u0442\u0435\u0440\u043C\u0438\u043D\u043E\u0432: ${document2.entries.length}`, kind: "ok" });
     } catch {
       setNotice({ text: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u0430\u0439\u043B. \u041D\u0443\u0436\u0435\u043D JSON, \u044D\u043A\u0441\u043F\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u0438\u0437 Smart Dictation.", kind: "error" });
     } finally {
@@ -41964,6 +42218,13 @@ function Settings({ glossary, reloadGlossary, speechModels, prepareModel, speech
     setLearning(enabled);
     try {
       globalThis.localStorage?.setItem(LEARNING_ENABLED_KEY, String(enabled));
+    } catch {
+    }
+  };
+  const setPostprocessEnabled = (enabled) => {
+    setPostprocess(enabled);
+    try {
+      globalThis.localStorage?.setItem(POSTPROCESS_ENABLED_KEY, String(enabled));
     } catch {
     }
   };
@@ -42020,7 +42281,8 @@ function Settings({ glossary, reloadGlossary, speechModels, prepareModel, speech
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: item.id === "tinyasr-local" ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0439 \u0438 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439 \xB7 ~34 \u041C\u0411" : item.id === "gigaam-local" ? "\u0420\u0443\u0441\u0441\u043A\u0438\u0439 + \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0435 \u0442\u0435\u0440\u043C\u0438\u043D\u044B \xB7 ~225 \u041C\u0411" : item.languages.join(", ") })
           ] })
         ] }, item.id)),
-        models === void 0 && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "sd-help", children: "\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044E \u0441\u043F\u0438\u0441\u043E\u043A \u043C\u043E\u0434\u0435\u043B\u0435\u0439\u2026" })
+        models === void 0 && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "sd-help", children: "\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044E \u0441\u043F\u0438\u0441\u043E\u043A \u043C\u043E\u0434\u0435\u043B\u0435\u0439\u2026" }),
+        models !== void 0 && models.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "sd-help", role: "alert", children: "\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0435 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u044B Smart Dictation \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u044B \u043D\u0430 Host. \u0414\u0438\u043A\u0442\u043E\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u0430; \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0447\u0442\u043E \u043F\u043B\u0430\u0433\u0438\u043D bundle \u0432\u043A\u043B\u044E\u0447\u0451\u043D, \u0438 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443." })
       ] }),
       languages.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "sd-languages", role: "group", "aria-label": "\u042F\u0437\u044B\u043A \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044F", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-help", children: "\u042F\u0437\u044B\u043A:" }),
@@ -42053,7 +42315,30 @@ function Settings({ glossary, reloadGlossary, speechModels, prepareModel, speech
             }
           )
         ] }),
-        prepareModel && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "sd-button sd-button-primary", disabled: preparing, onClick: () => void prepare(), children: preparing ? "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430\u2026" : model?.phase === "ready" ? "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043C\u043E\u0434\u0435\u043B\u044C" : "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u0438\u0442\u044C \u043C\u043E\u0434\u0435\u043B\u044C" })
+        prepareModel && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "sd-button sd-button-primary", disabled: preparing || models?.length === 0, onClick: () => void prepare(), children: preparing ? "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430\u2026" : model?.phase === "ready" ? "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043C\u043E\u0434\u0435\u043B\u044C" : "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u0438\u0442\u044C \u043C\u043E\u0434\u0435\u043B\u044C" })
+      ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "sd-card", "aria-labelledby": "sd-text-title", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "sd-card-head", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { className: "sd-card-title", id: "sd-text-title", children: "\u0422\u0435\u043A\u0441\u0442" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "sd-card-sub", children: "\u041E\u0447\u0438\u0441\u0442\u043A\u0430 \u0442\u0440\u043E\u0433\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u044F\u0432\u043D\u044B\u0435 \u043E\u0433\u043E\u0432\u043E\u0440\u043A\u0438 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u044B; \u0441\u043C\u044B\u0441\u043B\u043E\u0432\u044B\u0435 \u0441\u043B\u043E\u0432\u0430 \u0438 \u0442\u0435\u0440\u043C\u0438\u043D\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F." })
+      ] }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("label", { className: "sd-switch-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "sd-switch-copy", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("strong", { children: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u043E\u0447\u0438\u0441\u0442\u043A\u0430 \u0440\u0430\u0441\u0448\u0438\u0444\u0440\u043E\u0432\u043A\u0438" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: "\u041F\u0440\u043E\u0431\u0435\u043B\u044B, \u0437\u043D\u0430\u043A\u0438 \u043F\u0440\u0435\u043F\u0438\u043D\u0430\u043D\u0438\u044F, \u043F\u043E\u0432\u0442\u043E\u0440\u044B, \u0441\u043B\u043E\u0432\u0430\u0440\u044C. \u0415\u0441\u043B\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C, \u0432 \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A \u043F\u043E\u043F\u0430\u0434\u0451\u0442 \u0441\u044B\u0440\u043E\u0439 \u0442\u0435\u043A\u0441\u0442 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044F." })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          "input",
+          {
+            className: "sd-switch-input",
+            type: "checkbox",
+            role: "switch",
+            checked: postprocess,
+            onChange: (event) => setPostprocessEnabled(event.target.checked)
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "sd-switch-track", "aria-hidden": "true" })
       ] })
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "sd-card", "aria-labelledby": "sd-glossary-title", children: [
@@ -42253,6 +42538,7 @@ var LearningController = class {
     __publicField(this, "now");
     __publicField(this, "record");
     __publicField(this, "lastState");
+    __publicField(this, "pendingSend");
     __publicField(this, "card");
     __publicField(this, "listeners", /* @__PURE__ */ new Set());
     this.glossary = options.glossary;
@@ -42264,24 +42550,24 @@ var LearningController = class {
   }
   recordDictation(record3) {
     this.record = record3;
+    this.pendingSend = void 0;
     this.set(void 0);
   }
-  observe(state) {
+  observe(state, sessionId) {
     const previous = this.lastState;
     this.lastState = state;
+    if (this.pendingSend) {
+      if (state.phase !== "plain") return;
+      const pending = this.pendingSend;
+      this.pendingSend = void 0;
+      if (state.draft !== "") return;
+      this.finishSend(pending, sessionId ?? pending.sessionId);
+      return;
+    }
     if (previous === void 0 || previous.phase !== "plain" || state.phase !== "sending") return;
     const record3 = this.record;
-    this.record = void 0;
-    if (record3 === void 0 || !this.enabled()) return;
-    const final = previous.draft;
-    if (final === record3.clean) return;
-    const candidates = extractLearningCandidates({
-      clean: record3.clean,
-      final,
-      existing: this.glossary.entries
-    });
-    if (candidates.length === 0) return;
-    this.set({ candidates, status: "open" });
+    if (record3 === void 0) return;
+    this.pendingSend = { final: previous.draft, sessionId, record: record3 };
   }
   async accept() {
     const card = this.card;
@@ -42312,6 +42598,32 @@ var LearningController = class {
   subscribe(listener) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+  finishSend(pending, sessionId) {
+    const record3 = pending.record;
+    this.record = void 0;
+    if (!this.enabled()) return;
+    if (record3.sessionId !== void 0 && sessionId !== void 0 && record3.sessionId !== sessionId) return;
+    if (record3.sessionId !== void 0 && sessionId === void 0) return;
+    const insertion = record3.insertion;
+    if (insertion === void 0) return;
+    const final = pending.final;
+    const before = insertion.draftBefore;
+    if (!Number.isInteger(insertion.start) || !Number.isInteger(insertion.end)) return;
+    if (insertion.start < 0 || insertion.end < insertion.start || insertion.end > before.length) return;
+    const prefix = before.slice(0, insertion.start);
+    const suffix = before.slice(insertion.end);
+    if (!final.startsWith(prefix) || !final.endsWith(suffix)) return;
+    if (final.length < prefix.length + suffix.length) return;
+    const fragment = final.slice(prefix.length, final.length - suffix.length);
+    if (fragment === record3.clean) return;
+    const candidates = extractLearningCandidates({
+      clean: record3.clean,
+      final: fragment,
+      existing: this.glossary.entries
+    });
+    if (candidates.length === 0) return;
+    this.set({ candidates, status: "open" });
   }
   set(card) {
     this.card = card;
@@ -42350,7 +42662,8 @@ var ClientGlossaryStore = class {
         error: error64 instanceof Error ? error64.message : "Host unavailable"
       };
     }
-    if (host.origin === "seed" && host.revision === 0 && cached3 && cached3.entries.length > 0) {
+    const cacheMatchesHost = cached3 !== void 0 && cached3.storeId === host.storeId;
+    if (host.origin === "seed" && host.revision === 0 && cached3 && cached3.entries.length > 0 && cacheMatchesHost) {
       try {
         const migrated = await this.remote.replace({ document: cached3, expectedRevision: 0 });
         this.persist(migrated);
@@ -42387,8 +42700,9 @@ var ClientGlossaryStore = class {
     try {
       const parsed = JSON.parse(raw);
       const candidate = "document" in parsed ? parsed.document : parsed;
-      if (validateGlossaryDocument(candidate).length > 0) return void 0;
-      return candidate;
+      const migrated = migrateGlossaryDocumentIds(candidate);
+      if (validateGlossaryDocument(migrated.value).length > 0) return void 0;
+      return migrated.value;
     } catch {
       return void 0;
     }
@@ -42503,52 +42817,6 @@ function browserCacheStorage() {
   }
 }
 
-// src/speech-selection.ts
-var DEFAULT_SPEECH_SELECTION = {
-  providerId: "gigaam-local",
-  language: "ru"
-};
-var STORAGE_KEY = "dsh.smart-dictation.speech.v1";
-var current;
-function valid(value) {
-  if (typeof value !== "object" || value === null) return false;
-  const record3 = value;
-  return typeof record3.providerId === "string" && record3.providerId.length > 0 && typeof record3.language === "string" && record3.language.length > 0;
-}
-function stored() {
-  try {
-    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
-    if (!raw) return void 0;
-    const parsed = JSON.parse(raw);
-    return valid(parsed) ? parsed : void 0;
-  } catch {
-    return void 0;
-  }
-}
-function getSpeechSelection() {
-  if (current) return current;
-  const saved = stored();
-  current = saved ? { ...saved } : { ...DEFAULT_SPEECH_SELECTION };
-  return current;
-}
-function setSpeechSelection(selection) {
-  current = { providerId: selection.providerId, language: selection.language };
-  try {
-    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(current));
-  } catch {
-  }
-}
-function reconcileSpeechSelection(providers) {
-  const selected = getSpeechSelection();
-  const provider = providers.find((item) => item.id === selected.providerId) ?? providers[0];
-  if (!provider) return false;
-  const offered = provider.languages.filter((language2) => language2 !== "auto");
-  const language = provider.languages.includes(selected.language) ? selected.language : offered[0] ?? "auto";
-  if (provider.id === selected.providerId && language === selected.language) return false;
-  setSpeechSelection({ providerId: provider.id, language });
-  return true;
-}
-
 // src/client.ts
 var inject = ["remote", "slots"];
 async function apply(ctx) {
@@ -42601,14 +42869,39 @@ async function registerUi(scope) {
   const recordings = /* @__PURE__ */ new Set();
   const actions = {
     createRecording: () => {
-      const recording = new DictationRecorder();
+      let recording;
+      recording = new DictationRecorder({ onDispose: () => {
+        recordings.delete(recording);
+      } });
       recordings.add(recording);
       return recording;
     },
-    transcribe: async (request, signal) => await scope.remote.speech.transcribe(request, signal),
+    transcribe: async (request, signal) => {
+      const catalog = await scope.remote.speech.catalog();
+      if (!catalog.ok) {
+        return { ok: false, error: { message: `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0435 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u044B: ${catalog.error.message}` } };
+      }
+      const resolved = resolveLocalSpeechRequest(catalog.value.providers, {
+        ...request.providerId === void 0 ? {} : { providerId: request.providerId },
+        ...request.language === void 0 ? {} : { language: request.language }
+      });
+      if (!resolved.ok) return { ok: false, error: { message: resolved.message } };
+      return await scope.remote.speech.transcribe({
+        ...request,
+        providerId: resolved.providerId,
+        language: resolved.language
+      }, signal);
+    },
     glossary: () => glossary.entries,
     glossarySource: () => glossary.source,
-    selection: () => getSpeechSelection()
+    selection: () => getSpeechSelection(),
+    postprocess: () => {
+      try {
+        return globalThis.localStorage?.getItem(POSTPROCESS_ENABLED_KEY) !== "false";
+      } catch {
+        return true;
+      }
+    }
   };
   const settingsActions = {
     glossary,
@@ -42620,7 +42913,7 @@ async function registerUi(scope) {
     speechModels: async () => {
       const result = await scope.remote.speech.catalog();
       if (!result.ok) throw new Error(result.error.message);
-      const providers = result.value.providers.map((provider) => ({
+      const providers = filterLocalProviders(result.value.providers).map((provider) => ({
         id: provider.id,
         name: provider.name,
         languages: provider.languages.filter((language) => language !== "auto"),
@@ -42630,13 +42923,14 @@ async function registerUi(scope) {
       return providers;
     },
     prepareModel: async (providerId) => {
+      if (!isLocalSpeechProviderId(providerId)) {
+        throw new Error(`\u041F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440 ${providerId} \u043D\u0435 \u0432\u0445\u043E\u0434\u0438\u0442 \u0432 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u043D\u0430\u0431\u043E\u0440 Smart Dictation.`);
+      }
       const result = await scope.remote.speech.prepare(providerId, void 0);
       if (!result.ok) throw new Error(result.error.message);
     },
     speechSelection: () => getSpeechSelection(),
-    setSpeechSelection: (selection) => {
-      setSpeechSelection(selection);
-    }
+    setSpeechSelection: (selection) => setSpeechSelection(selection)
   };
   const activityRegistration = scope.slots.inject("conversation.input.activity", () => scope.slots.register({
     name: "conversation.input.activity",

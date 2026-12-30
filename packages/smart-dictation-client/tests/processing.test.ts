@@ -49,3 +49,80 @@ describe('processed dictation', () => {
     expect(outcome.status === 'inserted' && outcome.raw).toBe('сырой текст')
   })
 })
+
+describe('dictation privacy and postprocessing controls', () => {
+  it('never calls an unknown or remote provider', async () => {
+    const transcribe = vi.fn(async () => ({ ok: true as const, value: { text: 'x' } }))
+    const subject = new DictationController({
+      insert: actions(),
+      transcribe: transcribe as never,
+      selection: () => ({ providerId: 'cloud-synthetic', language: 'ru' })
+    })
+    subject.begin()
+    await expect(subject.insert(wav)).resolves.toMatchObject({ status: 'failed' })
+    expect(transcribe).not.toHaveBeenCalled()
+  })
+
+  it('inserts the raw transcript when postprocessing is disabled', async () => {
+    const input = actions()
+    const subject = new DictationController({
+      insert: input,
+      transcribe: async () => ({ ok: true, value: { text: '  ну  задеплой кубернетес  ' } }),
+      glossary: () => [entry],
+      postprocess: () => false
+    })
+    subject.begin()
+    await expect(subject.insert(wav)).resolves.toMatchObject({
+      status: 'inserted', text: 'ну  задеплой кубернетес', raw: '  ну  задеплой кубернетес  '
+    })
+    expect(input.calls.at(-1)).toBe('insert:ну  задеплой кубернетес')
+  })
+
+  it('records the exact insertion span and draft for learning', async () => {
+    const calls: string[] = []
+    const insert = {
+      captureInsertion: () => ({ start: 6, end: 6, draftRev: 4 }),
+      insertText: (text: string) => { calls.push(text); return true }
+    }
+    const subject = new DictationController({
+      insert,
+      transcribe: async () => ({ ok: true, value: { text: 'привет' } })
+    })
+    subject.begin('старт ')
+    const outcome = await subject.insert(wav)
+    expect(outcome).toMatchObject({
+      status: 'inserted',
+      insertion: { draftBefore: 'старт ', start: 6, end: 6, draftRev: 4 }
+    })
+    expect(calls).toEqual(['привет'])
+  })
+})
+
+describe('dictation cancellation', () => {
+  it('does not insert a deferred response after the signal aborts', async () => {
+    const input = actions()
+    let resolve!: (value: { ok: true; value: { text: string } }) => void
+    const pending = new Promise<{ ok: true; value: { text: string } }>((done) => { resolve = done })
+    const subject = new DictationController({ insert: input, transcribe: () => pending })
+    subject.begin()
+    const controller = new AbortController()
+    const job = subject.insert(wav, controller.signal)
+    controller.abort()
+    resolve({ ok: true, value: { text: 'привет' } })
+    await expect(job).resolves.toEqual({ status: 'cancelled' })
+    expect(input.calls).toEqual(['capture'])
+  })
+
+  it('does not insert a deferred response after cancel()', async () => {
+    const input = actions()
+    let resolve!: (value: { ok: true; value: { text: string } }) => void
+    const pending = new Promise<{ ok: true; value: { text: string } }>((done) => { resolve = done })
+    const subject = new DictationController({ insert: input, transcribe: () => pending })
+    subject.begin()
+    const job = subject.insert(wav)
+    subject.cancel()
+    resolve({ ok: true, value: { text: 'привет' } })
+    await expect(job).resolves.toEqual({ status: 'cancelled' })
+    expect(input.calls).toEqual(['capture'])
+  })
+})

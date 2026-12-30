@@ -142,3 +142,142 @@ describe('recognizer failure recovery', () => {
     expect(calls).toBe(2)
   })
 })
+
+describe('GigaAmProvider lifecycle and bounds', () => {
+  it('rejects an unsupported language before preparing the model', async () => {
+    const prepare = vi.fn(async () => undefined)
+    const source = manager({ snapshot: () => ({ state: 'unprepared' }), prepare })
+    const { subject, createRecognizer } = provider(source)
+    await expect(subject.transcribe({ audio: pcm16([1]), language: 'de' }, new AbortController().signal))
+      .rejects.toThrow(/unsupported language/u)
+    expect(prepare).not.toHaveBeenCalled()
+    expect(createRecognizer).not.toHaveBeenCalled()
+  })
+
+  it('rejects oversized audio before preparing the model', async () => {
+    const prepare = vi.fn(async () => undefined)
+    const source = manager({ snapshot: () => ({ state: 'unprepared' }), prepare })
+    const { subject, createRecognizer } = provider(source)
+    const tooLong = pcm16(new Array(120 * 16000 + 1).fill(0))
+    await expect(subject.transcribe({ audio: tooLong, language: 'ru' }, new AbortController().signal))
+      .rejects.toThrow(/120|too long/u)
+    expect(prepare).not.toHaveBeenCalled()
+    expect(createRecognizer).not.toHaveBeenCalled()
+  })
+
+  it('rejects new work when the bounded queue is full', async () => {
+    const { subject } = provider()
+    const signal = new AbortController().signal
+    const pending = Array.from({ length: 4 }, () => subject.transcribe({ audio: pcm16([1]), language: 'ru' }, signal))
+    await expect(subject.transcribe({ audio: pcm16([1]), language: 'ru' }, signal))
+      .rejects.toThrow(/busy|queue/iu)
+    await expect(Promise.all(pending)).resolves.toHaveLength(4)
+  })
+
+  it('aborts first-use model preparation together with the request', async () => {
+    let rejectPrepare: ((error: Error) => void) | undefined
+    const prepare = vi.fn(() => new Promise<void>((_resolve, reject) => { rejectPrepare = reject }))
+    const cancel = vi.fn(async () => { rejectPrepare?.(new Error('preparation cancelled')) })
+    const source = manager({ snapshot: () => ({ state: 'unprepared' }), prepare, cancel })
+    const { subject, createRecognizer } = provider(source)
+    const controller = new AbortController()
+    const job = subject.transcribe({ audio: pcm16([1]), language: 'ru' }, controller.signal)
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalled())
+    controller.abort()
+    await expect(job).rejects.toThrow(/abort/iu)
+    expect(cancel).toHaveBeenCalled()
+    expect(createRecognizer).not.toHaveBeenCalled()
+  })
+
+  it('close cancels an in-flight preparation and waits for it', async () => {
+    let rejectPrepare: ((error: Error) => void) | undefined
+    const prepare = vi.fn(() => new Promise<void>((_resolve, reject) => { rejectPrepare = reject }))
+    const cancel = vi.fn(async () => { rejectPrepare?.(new Error('preparation cancelled')) })
+    const source = manager({ snapshot: () => ({ state: 'unprepared' }), prepare, cancel })
+    const { subject, createRecognizer } = provider(source)
+    const job = subject.transcribe({ audio: pcm16([1]), language: 'ru' }, new AbortController().signal)
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalled())
+    const closing = subject.close()
+    expect(cancel).toHaveBeenCalled()
+    await expect(job).rejects.toThrow(/cancelled/u)
+    await closing
+    expect(createRecognizer).not.toHaveBeenCalled()
+  })
+
+  it('close waits for active inference before releasing the recognizer', async () => {
+    let release: ((text: string) => void) | undefined
+    const recognizer = {
+      transcribe: vi.fn(() => new Promise<string>((resolve) => { release = resolve })),
+      close: vi.fn(async () => undefined)
+    }
+    const subject = new GigaAmProvider({
+      model: manager(),
+      preprocessorPath: '/assets/gigaam_v3.onnx',
+      createRecognizer: async () => recognizer
+    })
+    const job = subject.transcribe({ audio: pcm16([1]), language: 'ru' }, new AbortController().signal)
+    await vi.waitFor(() => expect(recognizer.transcribe).toHaveBeenCalled())
+    const closing = subject.close()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(recognizer.close).not.toHaveBeenCalled()
+    release?.('ok')
+    await expect(job).rejects.toThrow(/closed/u)
+    await closing
+    expect(recognizer.close).toHaveBeenCalledOnce()
+  })
+
+  it('closes a recognizer created after the provider was closed', async () => {
+    let resolveCreate: ((recognizer: { transcribe: () => Promise<string>; close: () => Promise<void> }) => void) | undefined
+    const recognizer = {
+      transcribe: vi.fn(async () => 'ok'),
+      close: vi.fn(async () => undefined)
+    }
+    const subject = new GigaAmProvider({
+      model: manager(),
+      preprocessorPath: '/assets/gigaam_v3.onnx',
+      createRecognizer: () => new Promise((resolve) => { resolveCreate = resolve })
+    })
+    const job = subject.transcribe({ audio: pcm16([1]), language: 'ru' }, new AbortController().signal)
+    await vi.waitFor(() => expect(resolveCreate).toBeDefined())
+    const closing = subject.close()
+    resolveCreate?.(recognizer)
+    await expect(job).rejects.toThrow(/closed/u)
+    await closing
+    expect(recognizer.close).toHaveBeenCalledOnce()
+    expect(recognizer.transcribe).not.toHaveBeenCalled()
+  })
+
+  it('rejects work admitted before close when the provider is closed', async () => {
+    const { subject, recognizer } = provider()
+    await subject.close()
+    await expect(subject.transcribe({ audio: pcm16([1]), language: 'ru' }, new AbortController().signal))
+      .rejects.toThrow(/closed/u)
+    expect(recognizer.transcribe).not.toHaveBeenCalled()
+  })
+})
+
+describe('model integrity before a fresh session', () => {
+  it('re-hashes a ready model before creating a new recognizer', async () => {
+    const verify = vi.fn(async () => { throw new Error('integrity check failed for model.onnx') })
+    const source = manager({ verify })
+    const { subject, createRecognizer } = provider(source)
+    await expect(subject.transcribe({ audio: pcm16([1]), language: 'ru' }, new AbortController().signal))
+      .rejects.toThrow(/integrity/u)
+    expect(verify).toHaveBeenCalledOnce()
+    expect(createRecognizer).not.toHaveBeenCalled()
+  })
+
+  it('does not hash twice when this request just prepared the model', async () => {
+    let state: ModelSnapshot = { state: 'unprepared' }
+    const verify = vi.fn(async () => undefined)
+    const source = manager({
+      snapshot: () => state,
+      prepare: vi.fn(async () => { state = { state: 'ready' } }),
+      verify
+    })
+    const { subject } = provider(source)
+    await subject.transcribe({ audio: pcm16([1]), language: 'ru' }, new AbortController().signal)
+    expect(verify).not.toHaveBeenCalled()
+  })
+})

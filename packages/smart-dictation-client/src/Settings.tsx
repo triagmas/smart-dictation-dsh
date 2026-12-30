@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { validateGlossaryDocument, type GlossaryEntry } from '@smart-dictation/core'
+import { migrateGlossaryDocumentIds, validateGlossaryDocument, type GlossaryEntry } from '@smart-dictation/core'
 import type { GlossarySnapshot } from './glossary'
 
 export const LEARNING_ENABLED_KEY = 'dsh.smart-dictation.learning.v1'
+export const POSTPROCESS_ENABLED_KEY = 'dsh.smart-dictation.postprocess.v1'
 
 export type ModelPhase =
   | 'unprepared'
@@ -48,7 +49,7 @@ export interface SettingsActions {
   speechModels?(): Promise<readonly SpeechModelInfo[]>
   prepareModel?(providerId: string): Promise<void>
   speechSelection?(): SettingsSelection
-  setSpeechSelection?(selection: SettingsSelection): void
+  setSpeechSelection?(selection: SettingsSelection): boolean | void
 }
 
 type Notice = { readonly text: string; readonly kind: 'ok' | 'error' | 'info' }
@@ -130,6 +131,9 @@ export function Settings({ glossary, reloadGlossary, speechModels, prepareModel,
   const [learning, setLearning] = useState(() => {
     try { return globalThis.localStorage?.getItem(LEARNING_ENABLED_KEY) !== 'false' } catch { return true }
   })
+  const [postprocess, setPostprocess] = useState(() => {
+    try { return globalThis.localStorage?.getItem(POSTPROCESS_ENABLED_KEY) !== 'false' } catch { return true }
+  })
   const file = useRef<HTMLInputElement>(null)
 
   useSettingsStyle()
@@ -170,13 +174,19 @@ export function Settings({ glossary, reloadGlossary, speechModels, prepareModel,
       ? activeSelection.language
       : next?.languages[0] ?? activeSelection.language
     const value = { providerId, language }
+    if (setSpeechSelection?.(value) === false) {
+      setNotice({ text: 'Этот провайдер или язык не входит в локальный набор Smart Dictation.', kind: 'error' })
+      return
+    }
     setSelection(value)
-    setSpeechSelection?.(value)
   }
   const selectLanguage = (language: string) => {
     const value = { ...activeSelection, language }
+    if (setSpeechSelection?.(value) === false) {
+      setNotice({ text: 'Этот язык не поддерживается выбранной локальной моделью.', kind: 'error' })
+      return
+    }
     setSelection(value)
-    setSpeechSelection?.(value)
   }
 
   const entries = snapshot.document.entries
@@ -200,6 +210,9 @@ export function Settings({ glossary, reloadGlossary, speechModels, prepareModel,
       const next = await speechModels()
       setModels(next)
       const state = next.find((item) => item.id === providerId)?.preparation
+      if (!next.some((item) => item.id === providerId)) {
+        throw new Error('Локальный провайдер больше не зарегистрирован на Host.')
+      }
       if (state) {
         if (state.phase === 'ready') return
         if (state.phase === 'failed') throw new Error(state.message ?? 'Не удалось подготовить модель.')
@@ -256,12 +269,15 @@ export function Settings({ glossary, reloadGlossary, speechModels, prepareModel,
   const importFile = async (selected: File) => {
     setBusy(true)
     try {
-      const parsed = JSON.parse(await selected.text()) as { entries?: GlossaryEntry[] }
+      const parsed = JSON.parse(await selected.text()) as { entries?: unknown }
       if (!Array.isArray(parsed.entries)) throw new Error('shape')
-      const errors = validateGlossaryDocument({ version: 1, revision: 0, entries: parsed.entries })
+      const migrated = migrateGlossaryDocumentIds({ version: 1, revision: 0, entries: parsed.entries })
+      const document = migrated.value as { entries?: GlossaryEntry[] }
+      if (!Array.isArray(document.entries)) throw new Error('shape')
+      const errors = validateGlossaryDocument({ version: 1, revision: 0, entries: document.entries })
       if (errors.length > 0) throw new Error('invalid')
-      await glossary.replaceEntries(parsed.entries)
-      setNotice({ text: `Импортировано терминов: ${parsed.entries.length}`, kind: 'ok' })
+      await glossary.replaceEntries(document.entries)
+      setNotice({ text: `Импортировано терминов: ${document.entries.length}`, kind: 'ok' })
     } catch {
       setNotice({ text: 'Не удалось прочитать файл. Нужен JSON, экспортированный из Smart Dictation.', kind: 'error' })
     } finally {
@@ -285,6 +301,11 @@ export function Settings({ glossary, reloadGlossary, speechModels, prepareModel,
   const setLearningEnabled = (enabled: boolean) => {
     setLearning(enabled)
     try { globalThis.localStorage?.setItem(LEARNING_ENABLED_KEY, String(enabled)) } catch { /* cache only */ }
+  }
+
+  const setPostprocessEnabled = (enabled: boolean) => {
+    setPostprocess(enabled)
+    try { globalThis.localStorage?.setItem(POSTPROCESS_ENABLED_KEY, String(enabled)) } catch { /* cache only */ }
   }
 
   return (
@@ -344,6 +365,12 @@ export function Settings({ glossary, reloadGlossary, speechModels, prepareModel,
             </label>
           ))}
           {models === undefined && <p className="sd-help">Загружаю список моделей…</p>}
+          {models !== undefined && models.length === 0 && (
+            <p className="sd-help" role="alert">
+              Локальные провайдеры Smart Dictation не найдены на Host. Диктовка отключена;
+              проверьте, что плагин bundle включён, и обновите страницу.
+            </p>
+          )}
         </div>
 
         {languages.length > 1 && (
@@ -381,11 +408,34 @@ export function Settings({ glossary, reloadGlossary, speechModels, prepareModel,
             )}
           </div>
           {prepareModel && (
-            <button type="button" className="sd-button sd-button-primary" disabled={preparing} onClick={() => void prepare()}>
+            <button type="button" className="sd-button sd-button-primary" disabled={preparing || models?.length === 0} onClick={() => void prepare()}>
               {preparing ? 'Подготовка…' : model?.phase === 'ready' ? 'Проверить модель' : 'Подготовить модель'}
             </button>
           )}
         </div>
+      </section>
+
+      <section className="sd-card" aria-labelledby="sd-text-title">
+        <div className="sd-card-head">
+          <div>
+            <h2 className="sd-card-title" id="sd-text-title">Текст</h2>
+            <p className="sd-card-sub">Очистка трогает только явные оговорки и повторы; смысловые слова и термины сохраняются.</p>
+          </div>
+        </div>
+        <label className="sd-switch-row">
+          <span className="sd-switch-copy">
+            <strong>Автоматическая очистка расшифровки</strong>
+            <span>Пробелы, знаки препинания, повторы, словарь. Если выключить, в черновик попадёт сырой текст распознавания.</span>
+          </span>
+          <input
+            className="sd-switch-input"
+            type="checkbox"
+            role="switch"
+            checked={postprocess}
+            onChange={(event) => setPostprocessEnabled(event.target.checked)}
+          />
+          <span className="sd-switch-track" aria-hidden="true" />
+        </label>
       </section>
 
       <section className="sd-card" aria-labelledby="sd-glossary-title">

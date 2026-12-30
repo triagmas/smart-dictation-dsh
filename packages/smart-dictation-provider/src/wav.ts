@@ -5,6 +5,8 @@ export interface DecodedWav {
 
 const RIFF = 'RIFF'
 const WAVE = 'WAVE'
+export const MAX_AUDIO_SECONDS = 120
+export const MAX_AUDIO_SAMPLES = MAX_AUDIO_SECONDS * 16_000
 
 function ascii(view: DataView, offset: number, length: number): string {
   let value = ''
@@ -18,7 +20,7 @@ function ascii(view: DataView, offset: number, length: number): string {
  * Decode the canonical dictation WAV: 16 kHz, mono, PCM16, little-endian.
  * Rejecting everything else keeps the model input contract explicit.
  */
-export function decodeWav(input: Uint8Array): DecodedWav {
+export function decodeWav(input: Uint8Array, maxSamples = MAX_AUDIO_SAMPLES): DecodedWav {
   const view = new DataView(input.buffer, input.byteOffset, input.byteLength)
   if (view.byteLength < 12 || ascii(view, 0, 4) !== RIFF || ascii(view, 8, 4) !== WAVE) {
     throw new Error('not a RIFF/WAVE file')
@@ -58,7 +60,12 @@ export function decodeWav(input: Uint8Array): DecodedWav {
   if (format.sampleRate !== 16000) throw new Error('only 16 kHz WAV is supported')
   if (format.bits !== 16) throw new Error('only PCM16 WAV is supported')
 
-  const samples = new Float32Array(data.byteLength / 2)
+  const sampleCount = data.byteLength / 2
+  if (!Number.isFinite(maxSamples) || maxSamples < 0) throw new Error('invalid maximum sample count')
+  if (sampleCount > maxSamples) {
+    throw new Error(`audio is too long: longer than ${Math.floor(maxSamples / 16000)} seconds or exceeds ${maxSamples} samples`)
+  }
+  const samples = new Float32Array(sampleCount)
   const samplesView = new DataView(data.buffer, data.byteOffset, data.byteLength)
   for (let index = 0; index < samples.length; index += 1) {
     samples[index] = samplesView.getInt16(index * 2, true) / 32768

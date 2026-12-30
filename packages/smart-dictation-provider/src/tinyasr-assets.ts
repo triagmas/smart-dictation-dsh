@@ -3,9 +3,11 @@ import type { ModelAsset } from './model-manager'
 
 /** Pinned TinyASR revision whose single-thread SIMD WebAssembly build is vendored here. */
 export const TINYASR_REVISION = 'ded454fb883c967cbb970a866170ada4b7f85fc9'
+/** Pinned Hugging Face model revision for the gzipped runtime files. */
+export const TINYASR_HF_REVISION = '0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239'
 
 function urls(path: string): Record<string, string> {
-  const hf = `TelegramMessenger/TinyASR/resolve/main/models/${path}`
+  const hf = `TelegramMessenger/TinyASR/resolve/${TINYASR_HF_REVISION}/models/${path}`
   return {
     'https://huggingface.co': `https://huggingface.co/${hf}`,
     'https://hf-mirror.com': `https://hf-mirror.com/${hf}`,

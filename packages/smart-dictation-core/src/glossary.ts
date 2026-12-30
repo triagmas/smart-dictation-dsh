@@ -24,6 +24,8 @@ export interface GlossaryDocument {
    * mistaking the seed for user data.
    */
   origin?: 'seed'
+  /** Stable identifier of the Host glossary root; scopes browser cache migration to one profile. */
+  storeId?: string
 }
 
 export interface GlossaryCandidate {
@@ -45,6 +47,73 @@ function slug(value: string): string {
   return normalized || 'term'
 }
 
+/** Deterministic FNV-1a digest; keeps IDs distinct when slugs collide (C++ vs C#). */
+function stableHash(value: string): string {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(36)
+}
+
+function baseId(canonical: string): string {
+  const normalized = canonical.trim().toLocaleLowerCase('ru-RU')
+  return `${slug(normalized)}-${stableHash(normalized)}`
+}
+
+function uniqueId(canonical: string, used: ReadonlySet<string>): string {
+  const base = baseId(canonical)
+  if (!used.has(base)) return base
+  for (let suffix = 2; ; suffix += 1) {
+    const candidate = `${base}-${suffix}`
+    if (!used.has(candidate)) return candidate
+  }
+}
+
+/**
+ * Repair legacy duplicate/empty IDs without touching canonical terms, variants,
+ * timestamps or revision. The first occurrence keeps its ID; later occurrences
+ * get a fresh deterministic ID derived from their own canonical text.
+ */
+export function ensureUniqueGlossaryIds(entries: readonly GlossaryEntry[]): {
+  entries: GlossaryEntry[]
+  changed: boolean
+} {
+  const used = new Set<string>()
+  let changed = false
+  const next = entries.map((entry) => {
+    const current = typeof entry.id === 'string' ? entry.id : ''
+    if (current.length > 0 && !used.has(current)) {
+      used.add(current)
+      return entry
+    }
+    changed = true
+    const canonical = typeof entry.canonical === 'string' ? entry.canonical : ''
+    const id = uniqueId(canonical, used)
+    used.add(id)
+    return { ...entry, id }
+  })
+  return { entries: next, changed }
+}
+
+/**
+ * Best-effort migration for raw JSON read from old files, backups, caches and
+ * imports. Invalid shapes are left for the strict document validator to report.
+ */
+export function migrateGlossaryDocumentIds(value: unknown): { value: unknown; changed: boolean } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { value, changed: false }
+  const document = value as { entries?: unknown }
+  if (!Array.isArray(document.entries)) return { value, changed: false }
+  if (document.entries.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
+    return { value, changed: false }
+  }
+  const entries = document.entries as GlossaryEntry[]
+  const { entries: migrated, changed } = ensureUniqueGlossaryIds(entries)
+  if (!changed) return { value, changed: false }
+  return { value: { ...(value as object), entries: migrated }, changed: true }
+}
+
 export function validateGlossaryDocument(value: unknown): string[] {
   if (!value || typeof value !== 'object') return ['document must be an object']
   const document = value as Partial<GlossaryDocument>
@@ -58,12 +127,19 @@ export function validateGlossaryDocument(value: unknown): string[] {
     return errors
   }
   if (document.entries.length > MAX_ENTRIES) errors.push(`entries must contain at most ${MAX_ENTRIES} items`)
+  const ids = new Set<string>()
   for (const entry of document.entries) {
     if (!entry || typeof entry !== 'object') {
       errors.push('each entry must be an object')
       continue
     }
-    if (typeof entry.id !== 'string' || entry.id.length === 0) errors.push('entry id is required')
+    if (typeof entry.id !== 'string' || entry.id.length === 0) {
+      errors.push('entry id is required')
+    } else if (ids.has(entry.id)) {
+      errors.push(`duplicate entry id: ${entry.id}`)
+    } else {
+      ids.add(entry.id)
+    }
     if (typeof entry.canonical !== 'string' || entry.canonical.trim().length === 0) {
       errors.push('entry canonical is required')
     }
@@ -100,10 +176,11 @@ export function mergeCandidate(
   }
 
   if (existingIndex === -1) {
+    const used = new Set(entries.map((entry) => entry.id))
     return [
       ...entries,
       {
-        id: slug(canonical),
+        id: uniqueId(canonical, used),
         canonical,
         variants,
         source: candidate.source ?? 'learned',

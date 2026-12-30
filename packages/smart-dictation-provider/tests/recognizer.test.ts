@@ -135,3 +135,24 @@ describe('GigaAmRecognizer', () => {
     expect(fake.preRun).not.toHaveBeenCalled()
   })
 })
+
+describe('GigaAmRecognizer session cleanup', () => {
+  it('releases the first session when creating the second fails', async () => {
+    const fake = fakeOrt()
+    const files = await paths()
+    const release = vi.fn(async () => undefined)
+    let calls = 0
+    const ort: OrtModuleLike = {
+      Tensor: fake.ort.Tensor,
+      InferenceSession: {
+        create: vi.fn(async () => {
+          calls += 1
+          if (calls === 1) return { run: fake.preRun, release }
+          throw new Error('failed to create acoustic session')
+        }) as never
+      }
+    }
+    await expect(GigaAmRecognizer.create(files, { ort })).rejects.toThrow(/acoustic/u)
+    expect(release).toHaveBeenCalledOnce()
+  })
+})

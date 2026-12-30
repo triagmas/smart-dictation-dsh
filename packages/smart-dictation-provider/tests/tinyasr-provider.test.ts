@@ -173,3 +173,41 @@ describe('TinyAsrProvider', () => {
     expect(calls).toBe(2)
   })
 })
+
+describe('TinyAsrProvider lifecycle and bounds', () => {
+  it('rejects unsupported language and oversized audio before preparing the model', async () => {
+    const prepare = vi.fn(async () => undefined)
+    const source = manager({ snapshot: () => ({ state: 'unprepared' }), prepare })
+    const { subject, createRecognizer } = provider(source)
+    await expect(subject.transcribe({ audio: pcm16([1]), language: 'de' }, new AbortController().signal))
+      .rejects.toThrow(/unsupported language/u)
+    const tooLong = pcm16(new Array(120 * 16000 + 1).fill(0))
+    await expect(subject.transcribe({ audio: tooLong, language: 'ru' }, new AbortController().signal))
+      .rejects.toThrow(/120|too long/u)
+    expect(prepare).not.toHaveBeenCalled()
+    expect(createRecognizer).not.toHaveBeenCalled()
+  })
+
+  it('rejects new work when the bounded queue is full', async () => {
+    const { subject } = provider()
+    const signal = new AbortController().signal
+    const pending = Array.from({ length: 4 }, () => subject.transcribe({ audio: pcm16([1]), language: 'ru' }, signal))
+    await expect(subject.transcribe({ audio: pcm16([1]), language: 'ru' }, signal))
+      .rejects.toThrow(/busy|queue/iu)
+    await expect(Promise.all(pending)).resolves.toHaveLength(4)
+  })
+
+  it('close cancels in-flight preparation and closes a late recognizer', async () => {
+    let rejectPrepare: ((error: Error) => void) | undefined
+    const prepare = vi.fn(() => new Promise<void>((_resolve, reject) => { rejectPrepare = reject }))
+    const cancel = vi.fn(async () => { rejectPrepare?.(new Error('preparation cancelled')) })
+    const source = manager({ snapshot: () => ({ state: 'unprepared' }), prepare, cancel })
+    const { subject, createRecognizer } = provider(source)
+    const job = subject.transcribe({ audio: pcm16([1]), language: 'ru' }, new AbortController().signal)
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalled())
+    const closing = subject.close()
+    await expect(job).rejects.toThrow(/cancelled/u)
+    await closing
+    expect(createRecognizer).not.toHaveBeenCalled()
+  })
+})

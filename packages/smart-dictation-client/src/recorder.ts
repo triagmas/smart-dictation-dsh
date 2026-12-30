@@ -5,6 +5,10 @@ export const TARGET_SAMPLE_RATE = 16_000
 export interface RecorderOptions {
   deviceId?: string
   mimeType?: string
+  /** Reject stop() when MediaRecorder never fires `onstop` (default 5 s). */
+  stopTimeoutMs?: number
+  /** Called once when dispose() runs, so owners can drop retained references. */
+  onDispose?: () => void
 }
 
 export interface Recording {
@@ -142,14 +146,20 @@ export class DictationRecorder implements Recording {
     const recorder = this.recorder
     const context = this.context
     if (!recorder || !context) throw new Error('recording is not started')
-    if (maxDurationSeconds !== undefined) {
-      clearTimeout(this.durationTimer)
-      this.durationTimer = undefined
-    }
+    const limitSeconds = maxDurationSeconds ?? 120
+    this.clearTimers()
+    let stopTimer: ReturnType<typeof setTimeout> | undefined
     try {
       const stopped = new Promise<void>((resolve, reject) => {
         this.rejectStop = reject
-        recorder.onstop = () => resolve()
+        stopTimer = setTimeout(() => {
+          reject(new Error('recording stop timed out'))
+        }, this.options.stopTimeoutMs ?? 5000)
+        recorder.onstop = () => {
+          clearTimeout(stopTimer)
+          stopTimer = undefined
+          resolve()
+        }
       })
       // stop() can throw synchronously when the device disappeared; the
       // finally block still releases the microphone and the AudioContext.
@@ -159,8 +169,14 @@ export class DictationRecorder implements Recording {
       const decoded = await context.decodeAudioData(await blob.arrayBuffer())
       const mono = toMono(decoded)
       const resampled = resampleTo16k(mono, decoded.sampleRate)
-      return encodeWav(resampled)
+      // Stop enforces the same duration cap Host applies (120 s at 16 kHz).
+      const maxSamples = Math.max(0, Math.floor(limitSeconds * TARGET_SAMPLE_RATE))
+      return encodeWav(resampled.length > maxSamples ? resampled.subarray(0, maxSamples) : resampled)
     } finally {
+      clearTimeout(stopTimer)
+      if (recorder.state !== 'inactive') {
+        try { recorder.stop() } catch { /* already stopped */ }
+      }
       this.chunks = []
       this.rejectStop = undefined
       await this.cleanup()
@@ -168,9 +184,10 @@ export class DictationRecorder implements Recording {
   }
 
   async dispose(): Promise<void> {
+    const first = !this.disposed
     this.disposed = true
-    clearTimeout(this.durationTimer)
-    this.durationTimer = undefined
+    if (first) this.options.onDispose?.()
+    this.clearTimers()
     if (this.recorder && this.recorder.state !== 'inactive') {
       try { this.recorder.stop() } catch { /* already stopped */ }
     }
@@ -179,6 +196,11 @@ export class DictationRecorder implements Recording {
     this.rejectStop?.(new Error('recording disposed'))
     this.rejectStop = undefined
     await this.cleanup()
+  }
+
+  private clearTimers(): void {
+    clearTimeout(this.durationTimer)
+    this.durationTimer = undefined
   }
 
   private pickMimeType(): string | undefined {

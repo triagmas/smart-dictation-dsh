@@ -1,12 +1,20 @@
 import type { GlossaryDocument, GlossaryEntry } from '@smart-dictation/core'
 import { DictationRecorder } from './recorder'
 import { VoiceInput, type VoiceInputActions } from './VoiceInput'
-import { Settings, LEARNING_ENABLED_KEY, type ModelStatus } from './Settings'
+import { Settings, LEARNING_ENABLED_KEY, POSTPROCESS_ENABLED_KEY, type ModelStatus } from './Settings'
 import { LearningController } from './learning'
 import type { SpeechTranscriber } from './dictation'
 import { ClientGlossaryStore } from './glossary-store'
 import { GlossaryController, browserCacheStorage } from './glossary'
-import { getSpeechSelection, reconcileSpeechSelection, setSpeechSelection, type SpeechSelection } from './speech-selection'
+import {
+  filterLocalProviders,
+  getSpeechSelection,
+  isLocalSpeechProviderId,
+  reconcileSpeechSelection,
+  resolveLocalSpeechRequest,
+  setSpeechSelection,
+  type SpeechSelection
+} from './speech-selection'
 
 /** Cordis services this client needs before it may touch `ctx.remote` or `ctx.slots`. */
 export const inject = ['remote', 'slots']
@@ -106,14 +114,35 @@ async function registerUi(scope: ClientContext): Promise<void> {
   const recordings = new Set<DictationRecorder>()
   const actions: VoiceInputActions = {
     createRecording: () => {
-      const recording = new DictationRecorder()
+      let recording: DictationRecorder
+      recording = new DictationRecorder({ onDispose: () => { recordings.delete(recording) } })
       recordings.add(recording)
       return recording
     },
-    transcribe: async (request, signal) => await scope.remote.speech.transcribe(request, signal),
+    transcribe: async (request, signal) => {
+      // Re-check the catalog for every request: the Host catalog is shared with
+      // other speech plugins, so a stale selection must never reach transcribe.
+      const catalog = await scope.remote.speech.catalog()
+      if (!catalog.ok) {
+        return { ok: false as const, error: { message: `Не удалось проверить локальные провайдеры: ${catalog.error.message}` } }
+      }
+      const resolved = resolveLocalSpeechRequest(catalog.value.providers, {
+        ...request.providerId === undefined ? {} : { providerId: request.providerId },
+        ...request.language === undefined ? {} : { language: request.language }
+      })
+      if (!resolved.ok) return { ok: false as const, error: { message: resolved.message } }
+      return await scope.remote.speech.transcribe({
+        ...request,
+        providerId: resolved.providerId,
+        language: resolved.language
+      }, signal)
+    },
     glossary: () => glossary.entries,
     glossarySource: () => glossary.source,
-    selection: () => getSpeechSelection()
+    selection: () => getSpeechSelection(),
+    postprocess: () => {
+      try { return globalThis.localStorage?.getItem(POSTPROCESS_ENABLED_KEY) !== 'false' } catch { return true }
+    }
   }
   const settingsActions = {
     glossary,
@@ -125,7 +154,7 @@ async function registerUi(scope: ClientContext): Promise<void> {
     speechModels: async () => {
       const result = await scope.remote.speech.catalog()
       if (!result.ok) throw new Error(result.error.message)
-      const providers = result.value.providers.map((provider) => ({
+      const providers = filterLocalProviders(result.value.providers).map((provider) => ({
         id: provider.id,
         name: provider.name,
         languages: provider.languages.filter((language) => language !== 'auto'),
@@ -135,11 +164,14 @@ async function registerUi(scope: ClientContext): Promise<void> {
       return providers
     },
     prepareModel: async (providerId: string) => {
+      if (!isLocalSpeechProviderId(providerId)) {
+        throw new Error(`Провайдер ${providerId} не входит в локальный набор Smart Dictation.`)
+      }
       const result = await scope.remote.speech.prepare(providerId, undefined)
       if (!result.ok) throw new Error(result.error.message)
     },
     speechSelection: (): SpeechSelection => getSpeechSelection(),
-    setSpeechSelection: (selection: SpeechSelection) => { setSpeechSelection(selection) }
+    setSpeechSelection: (selection: SpeechSelection): boolean => setSpeechSelection(selection)
   }
 
   const activityRegistration = scope.slots.inject('conversation.input.activity', () => scope.slots.register({

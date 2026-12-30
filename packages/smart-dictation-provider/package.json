@@ -1,6 +1,6 @@
 {
   "name": "@triagmas/dsh-smart-dictation-provider",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": false,
   "type": "module",
   "main": "lib/index.js",
