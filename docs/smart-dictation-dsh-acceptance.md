@@ -51,6 +51,14 @@
 | `speech/transcribe` TinyASR, `ru` | «Покажите мне мои последние транзакции.»; 6.74 с аудио за 0.37 с |
 | `speech/transcribe` TinyASR, `en` | «Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel.»; 5.86 с за 0.45 с |
 
+Подтверждение установки в изолированном профиле (не только строка `Done`):
+- `profiles/web/node_modules/@triagmas/dsh-smart-dictation{,-client,-provider}/package.json` —
+  у всех трёх версия `1.1.1`;
+- `dsh --profile web --dump-config` содержит строки `speech-to-text`, `speech-to-text-gigaam`,
+  `api-speech-to-text` и `smart-dictation-client`;
+- `dsh.profile.bundles` содержит `@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app` и
+  `@triagmas/dsh-smart-dictation`.
+
 Не проверялось в этом цикле: реальный микрофон, отображение обновлённых настроек в браузере,
 живой профиль `web` (там остаётся 1.1.0) и живой инференс GigaAM. Для этого нужны отдельная
 перезагрузка и ручная проверка владельца. Результаты 1.1.0 ниже — исторический отчёт и не
